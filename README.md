@@ -162,10 +162,13 @@ The approved template (`templates/CEI_Base_Template_Refined.docx`) may use these
 | `{project.report.observations}` | General observations |
 | `{project.report.new_discrepancies}` | Discrepancies and direction given |
 | `{project.report.old_discrepancies}` | Previous discrepancy corrections |
+| `{project.inspector.name}` | Special Inspector name printed under the signature |
+| `{project.projectManager.name}` | Project Manager name printed under the signature |
 | `{project.report.photos[1].image}` / `{project.report.photos[1].caption}` | Photo 1 image / caption |
 
 More photo slots are cloned automatically from the template's photo table when a report has
-more photos than the template provides. Empty optional fields render as `N/A`.
+more photos than the template provides. Photo table cell borders are suppressed during
+generation so inserted photos print without a visible frame. Empty optional fields render as `N/A`.
 
 ### Signature content controls
 
@@ -173,6 +176,9 @@ The two reviewer signatures live in Word content controls tagged
 `inspection.signature.inspector` and `inspection.signature.projectManager`. The app replaces
 those controls' embedded images with the project's chosen signature files. The template must
 contain both tags; generation fails at preflight with a clear message if they are missing.
+The names printed beneath each signature come from the project's typed inspector and project
+manager names, with a file-name-derived fallback for legacy projects. Legacy templates that still
+contain static names in that line are rewritten during generation.
 
 ### Generation failure behavior
 

@@ -21,6 +21,15 @@ This is the official SPINgen template contract for supported placeholders, image
 - `{project.report.observations}`
 - `{project.report.new_discrepancies}`
 - `{project.report.old_discrepancies}`
+- `{project.inspector.name}`
+- `{project.projectManager.name}`
+
+The signature-name placeholders are supported but not required for backward compatibility. When
+present, they render the project's typed signature names, falling back to a name derived from the
+signature file name for legacy projects. Templates without these placeholders continue to
+validate and generate. If a legacy template still contains static names in the two-name line
+immediately below the signature controls, SPINgen replaces that line with the resolved names
+during generation.
 
 ## Photo Placeholders
 

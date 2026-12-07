@@ -72,6 +72,12 @@ public partial class ProjectSetupWindow : Window
         GeneralBox.Text = project.GeneralContractor;
         ProjectLocationBox.Text = project.LocationText;
         TemplateBox.Text = project.TemplatePath;
+        InspectorNameBox.Text = string.IsNullOrWhiteSpace(project.InspectorName)
+            ? SignatureStore.DeriveDisplayName(project.InspectorSignaturePath)
+            : project.InspectorName;
+        ProjectManagerNameBox.Text = string.IsNullOrWhiteSpace(project.ProjectManagerName)
+            ? SignatureStore.DeriveDisplayName(project.ProjectManagerSignaturePath)
+            : project.ProjectManagerName;
         RefreshSignatureCombo(InspectorSigCombo, project.InspectorSignaturePath);
         RefreshSignatureCombo(PMSigCombo, project.ProjectManagerSignaturePath);
         if (project.Coordinates is not null)
@@ -155,6 +161,32 @@ public partial class ProjectSetupWindow : Window
     private void PMSigImportButton_Click(object sender, RoutedEventArgs e)
     {
         ImportSignature(PMSigCombo);
+    }
+
+    private void InspectorSigCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        FillDerivedNameIfEmpty(InspectorSigCombo, InspectorNameBox);
+    }
+
+    private void PMSigCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        FillDerivedNameIfEmpty(PMSigCombo, ProjectManagerNameBox);
+    }
+
+    private static void FillDerivedNameIfEmpty(ComboBox combo, TextBox nameBox)
+    {
+        if (nameBox is null
+            || !string.IsNullOrWhiteSpace(nameBox.Text)
+            || combo.SelectedItem is not string selected)
+        {
+            return;
+        }
+
+        var derived = SignatureStore.DeriveDisplayName(selected);
+        if (!string.IsNullOrWhiteSpace(derived))
+        {
+            nameBox.Text = derived;
+        }
     }
 
     private void ImportSignature(ComboBox combo)
@@ -256,6 +288,8 @@ public partial class ProjectSetupWindow : Window
         var pmSig = PMSigCombo.SelectedItem as string;
         if (string.IsNullOrWhiteSpace(inspectorSig)) errors.Add("Select the Special Inspector signature image.");
         if (string.IsNullOrWhiteSpace(pmSig)) errors.Add("Select the Project Manager signature image.");
+        if (string.IsNullOrWhiteSpace(InspectorNameBox.Text)) errors.Add("Enter the Special Inspector name that prints under the signature.");
+        if (string.IsNullOrWhiteSpace(ProjectManagerNameBox.Text)) errors.Add("Enter the Project Manager name that prints under the signature.");
 
         if (errors.Count > 0)
         {
@@ -304,7 +338,9 @@ public partial class ProjectSetupWindow : Window
                     resolvedLocation.LocationText,
                     resolvedLocation.Coordinates?.Latitude,
                     resolvedLocation.Coordinates?.Longitude,
-                    resolvedLocation.Coordinates?.TimeZoneId);
+                    resolvedLocation.Coordinates?.TimeZoneId,
+                    inspectorName: InspectorNameBox.Text,
+                    projectManagerName: ProjectManagerNameBox.Text);
             }
             else
             {
@@ -321,7 +357,9 @@ public partial class ProjectSetupWindow : Window
                     resolvedLocation.LocationText,
                     resolvedLocation.Coordinates?.Latitude,
                     resolvedLocation.Coordinates?.Longitude,
-                    resolvedLocation.Coordinates?.TimeZoneId);
+                    resolvedLocation.Coordinates?.TimeZoneId,
+                    inspectorName: InspectorNameBox.Text,
+                    projectManagerName: ProjectManagerNameBox.Text);
                 CreatedProject = _existing;
             }
 

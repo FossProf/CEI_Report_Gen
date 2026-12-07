@@ -1320,6 +1320,73 @@ try
         }
     }
 
+    Console.WriteLine("\n== Signature typed names render under signatures ==");
+    Assert(SignatureStore.DeriveDisplayName("Signatures/jane_doe.png") == "Jane Doe", "signature file name derives a display name");
+    Assert(SignatureStore.DeriveDisplayName("Signatures/ben (1).png") == "Ben", "duplicate signature suffix is stripped from derived name");
+
+    var namedProjectFolder = Path.Combine(workspace, "projects", "Named Signatures Project");
+    var namedProject = ProjectStore.Create(
+        namedProjectFolder,
+        name: "Named Signatures Project",
+        number: "24-2000",
+        owner: "Owner",
+        contractManager: "Contract Manager",
+        generalContractor: "General Contractor",
+        templateSourcePath: templatePath,
+        inspectorSignaturePath: photoFiles[0],
+        projectManagerSignaturePath: photoFiles[1],
+        inspectorName: "Jane Q. Inspector",
+        projectManagerName: "Ben Zinninger, P.E.");
+    var namedReport = MakeReport(namedProject, 1, 1, "Sunny", photoFiles);
+    var namedResult = ReportGenerator.GenerateDraft(namedProject, namedReport);
+    var namedText = ReadBodyText(namedResult.OutputPath);
+    Assert(namedText.Contains("Jane Q. Inspector", StringComparison.Ordinal), "typed inspector name rendered under signature");
+    Assert(namedText.Contains("Ben Zinninger, P.E.", StringComparison.Ordinal), "typed project manager name rendered under signature");
+
+    var reloadedNamedProject = ProjectStore.Load(namedProjectFolder);
+    Assert(reloadedNamedProject is not null, "named-signature project reloaded");
+    Assert(reloadedNamedProject!.InspectorName == "Jane Q. Inspector", "inspector name round-trips through project.json");
+    Assert(reloadedNamedProject.ProjectManagerName == "Ben Zinninger, P.E.", "project manager name round-trips through project.json");
+    Console.WriteLine("    ok: typed signature names persist and render");
+
+    Console.WriteLine("\n== Legacy static signature names are replaced ==");
+    var legacyTemplatePath = Path.Combine(workspace, "Legacy Template.docx");
+    File.Copy(templatePath, legacyTemplatePath);
+    using (var legacyDocument = WordprocessingDocument.Open(legacyTemplatePath, true))
+    {
+        var legacyBody = legacyDocument.MainDocumentPart!.Document.Body!;
+        var inspectorPlaceholder = legacyBody.Descendants<Text>().FirstOrDefault(t => t.Text == "{project.inspector.name}");
+        var projectManagerPlaceholder = legacyBody.Descendants<Text>().FirstOrDefault(t => t.Text == "{project.projectManager.name}");
+        Assert(inspectorPlaceholder is not null, "legacy template setup found inspector placeholder");
+        Assert(projectManagerPlaceholder is not null, "legacy template setup found project manager placeholder");
+        inspectorPlaceholder!.Text = "Anthony Wintergerst";
+        projectManagerPlaceholder!.Text = "Ben Zinninger, P.E.";
+        legacyDocument.MainDocumentPart.Document.Save();
+    }
+
+    var legacyProject = ProjectStore.Create(
+        Path.Combine(workspace, "projects", "Legacy Named Signatures Project"),
+        name: "Legacy Named Signatures Project",
+        number: "24-2001",
+        owner: "Owner",
+        contractManager: "Contract Manager",
+        generalContractor: "General Contractor",
+        templateSourcePath: legacyTemplatePath,
+        inspectorSignaturePath: photoFiles[0],
+        projectManagerSignaturePath: photoFiles[1],
+        inspectorName: "Jane Q. Inspector",
+        projectManagerName: "Robert T. Manager");
+    var legacyReport = MakeReport(legacyProject, 1, 1, "Sunny", photoFiles);
+    legacyReport.Inspectors = "Field Inspector";
+    var legacyResult = ReportGenerator.GenerateDraft(legacyProject, legacyReport);
+    var legacyText = ReadBodyText(legacyResult.OutputPath);
+    Assert(legacyText.Contains("Jane Q. Inspector", StringComparison.Ordinal), "legacy template renders typed inspector name");
+    Assert(legacyText.Contains("Robert T. Manager", StringComparison.Ordinal), "legacy template renders typed project manager name");
+    Assert(!legacyText.Contains("Anthony Wintergerst", StringComparison.Ordinal), "legacy template static inspector name is removed");
+    Assert(legacyText.Contains("Special Inspector", StringComparison.Ordinal), "legacy template keeps inspector role label");
+    Assert(legacyText.Contains("Project Manager", StringComparison.Ordinal), "legacy template keeps project manager role label");
+    Console.WriteLine("    ok: legacy static signature names are replaced at generation time");
+
     Console.WriteLine("\n== Preview can be regenerated without accepting ==");
     var previewReport = MakeReport(project, 20, 1, "Sunny", photoFiles);
     var previewResult1 = ReportGenerator.GenerateDraft(project, previewReport);
@@ -2762,6 +2829,7 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, List<string
         "each signature content control contains exactly one signature drawing");
 
     AssertPhotoSizing(mainPart, body, photoCount);
+    AssertPhotoTablesBorderless(body, photoCount);
 
     AssertLogosUnchanged(templatePath, docxPath);
 
@@ -2816,6 +2884,47 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
         }
     }
 }
+
+static void AssertPhotoTablesBorderless(Body body, int photoCount)
+{
+    const long PhotoHeightEmu = 3474720;
+    var photoTables = body.Descendants<DW.Inline>()
+        .Where(i => i.Extent is not null && i.Extent.Cy?.Value == PhotoHeightEmu)
+        .Select(i => i.Ancestors<Table>().FirstOrDefault())
+        .Where(t => t is not null)
+        .Distinct()
+        .ToList();
+
+    if (photoCount == 0)
+    {
+        Assert(photoTables.Count == 0, "zero-photo report has no photo tables");
+        return;
+    }
+
+    var expectedTables = (photoCount + 1) / 2;
+    Assert(photoTables.Count == expectedTables, $"expected {expectedTables} photo table page(s) for {photoCount} photo(s), found {photoTables.Count}");
+
+    foreach (var table in photoTables)
+    {
+        foreach (var cell in table!.Descendants<TableCell>())
+        {
+            var borders = cell.TableCellProperties?.GetFirstChild<TableCellBorders>();
+            Assert(borders is null || BordersAreHidden(borders), "photo table cell borders are hidden in generated output");
+        }
+    }
+}
+
+static bool BordersAreHidden(TableCellBorders borders)
+    => IsHiddenBorder(borders.TopBorder)
+       && IsHiddenBorder(borders.LeftBorder)
+       && IsHiddenBorder(borders.BottomBorder)
+       && IsHiddenBorder(borders.RightBorder);
+
+static bool IsHiddenBorder(BorderType? border)
+    => border is null
+       || border.Val?.Value is null
+       || border.Val.Value == BorderValues.Nil
+       || border.Val.Value == BorderValues.None;
 
 static void AssertLogosUnchanged(string templatePath, string outputPath)
 {

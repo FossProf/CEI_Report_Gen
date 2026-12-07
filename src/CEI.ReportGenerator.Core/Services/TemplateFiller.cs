@@ -206,6 +206,8 @@ public static class TemplateFiller
             ["project.report.observations"] = OrNotApplicable(report.Observations),
             ["project.report.new_discrepancies"] = OrNotApplicable(report.NewDiscrepancies),
             ["project.report.old_discrepancies"] = OrNotApplicable(report.PreviousDiscrepancies),
+            ["project.inspector.name"] = project.ResolvedInspectorDisplayName,
+            ["project.projectManager.name"] = project.ResolvedProjectManagerDisplayName,
         };
     }
 
@@ -430,6 +432,7 @@ public static class TemplateFiller
         }
 
         MakeTableInline(place.Table);
+        RemovePhotoTableBorders(place.Table);
 
         var slots = new List<PhotoSlot>(place.Slots);
         var photoId = 1000;
@@ -497,6 +500,57 @@ public static class TemplateFiller
     {
         var properties = table.Elements<TableProperties>().FirstOrDefault();
         properties?.RemoveAllChildren<TablePositionProperties>();
+    }
+
+    private static void RemovePhotoTableBorders(Table table)
+    {
+        foreach (var cell in table.Descendants<TableCell>())
+        {
+            SetTableCellBordersNone(cell);
+        }
+    }
+
+    private static void SetTableCellBordersNone(TableCell cell)
+    {
+        var properties = cell.TableCellProperties;
+        if (properties is null)
+        {
+            properties = new TableCellProperties();
+            cell.PrependChild(properties);
+        }
+
+        var borders = new TableCellBorders(
+            new TopBorder { Val = BorderValues.Nil },
+            new LeftBorder { Val = BorderValues.Nil },
+            new BottomBorder { Val = BorderValues.Nil },
+            new RightBorder { Val = BorderValues.Nil });
+
+        var existing = properties.GetFirstChild<TableCellBorders>();
+        if (existing is not null)
+        {
+            existing.InsertAfterSelf(borders);
+            existing.Remove();
+            return;
+        }
+
+        OpenXmlElement? successor = null;
+        foreach (var child in properties.ChildElements)
+        {
+            if (child is Shading or NoWrap or TableCellMargin or TextDirection or TableCellFitText or TableCellVerticalAlignment or HideMark)
+            {
+                successor = child;
+                break;
+            }
+        }
+
+        if (successor is not null)
+        {
+            properties.InsertBefore(borders, successor);
+        }
+        else
+        {
+            properties.AppendChild(borders);
+        }
     }
 
     private static void RemoveSlotRows(PhotoSlot slot)
@@ -806,6 +860,67 @@ public static class TemplateFiller
 
             ReplaceSignatureImage(mainPart, block, signaturePath);
         }
+
+        var inspectorBlock = body.Descendants<SdtElement>()
+            .FirstOrDefault(b => b.SdtProperties?.GetFirstChild<SdtAlias>()?.Val?.Value == SignatureAreas[0].Tag);
+        if (inspectorBlock?.Ancestors<Paragraph>().FirstOrDefault() is { } signatureParagraph)
+        {
+            FillLegacySignatureNames(signatureParagraph, project);
+        }
+    }
+
+    private static void FillLegacySignatureNames(Paragraph signatureParagraph, Project project)
+    {
+        var namesParagraph = signatureParagraph.NextSibling<Paragraph>();
+        if (namesParagraph is null
+            || namesParagraph.Descendants<SdtElement>().Any()
+            || namesParagraph.Descendants<TabChar>().Count() != 1)
+        {
+            return;
+        }
+
+        var currentText = string.Concat(namesParagraph.Descendants<Text>().Select(t => t.Text));
+        if (string.IsNullOrWhiteSpace(currentText)
+            || currentText.Contains("Special Inspector", StringComparison.OrdinalIgnoreCase)
+            || currentText.Contains("Project Manager", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var inspectorName = project.ResolvedInspectorDisplayName;
+        var projectManagerName = project.ResolvedProjectManagerDisplayName;
+        if (string.Equals(currentText, inspectorName + projectManagerName, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var runs = namesParagraph.Elements<Run>().ToList();
+        var baseRunProperties = runs.FirstOrDefault()?.RunProperties;
+        var tabRunProperties = runs.FirstOrDefault(r => r.Elements<TabChar>().Any())?.RunProperties ?? baseRunProperties;
+
+        namesParagraph.RemoveAllChildren<Run>();
+        namesParagraph.Append(CreateTextRun(baseRunProperties, inspectorName));
+
+        var tabRun = new Run();
+        if (tabRunProperties is not null)
+        {
+            tabRun.Append(tabRunProperties.CloneNode(true));
+        }
+        tabRun.Append(new TabChar());
+        namesParagraph.Append(tabRun);
+
+        namesParagraph.Append(CreateTextRun(baseRunProperties, projectManagerName));
+    }
+
+    private static Run CreateTextRun(RunProperties? runProperties, string text)
+    {
+        var run = new Run();
+        if (runProperties is not null)
+        {
+            run.Append(runProperties.CloneNode(true));
+        }
+        run.Append(new Text(text) { Space = SpaceProcessingModeValues.Preserve });
+        return run;
     }
 
     private static void ReplaceSignatureImage(MainDocumentPart mainPart, SdtElement block, string signaturePath)

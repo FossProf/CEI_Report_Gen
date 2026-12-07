@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Reporting
+
+- photo tables render without visible cell borders while preserving captions and layout
+- typed Special Inspector and Project Manager names print beneath signatures
+- legacy projects fall back to signature-file-derived names until edited
+
+### Templates
+
+- bundled template replaces static signature names with supported placeholders
+- legacy templates with static signature-name lines are rewritten during generation
+- bundled template photo cells use hidden borders
+
 ## 0.4.0-alpha - Historical Import and Temperature Baseline
 
 ### Reporting

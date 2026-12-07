@@ -96,10 +96,12 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <ComboBox x:Name="InspectorSigCombo" Grid.Column="0" IsEditable="False"
-                              Padding="4,3" FontSize="13"/>
+                              Padding="4,3" FontSize="13" SelectionChanged="InspectorSigCombo_SelectionChanged"/>
                     <Button Grid.Column="1" Content="Import..." Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Padding="10,4"
                             Click="InspectorSigImportButton_Click"/>
                 </Grid>
+                <TextBlock Text="Special Inspector name *" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="InspectorNameBox" Style="{StaticResource FieldBox}"/>
 
                 <TextBlock Text="Project Manager signature *" Style="{StaticResource FieldLabel}"/>
                 <Grid>
@@ -108,10 +110,12 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <ComboBox x:Name="PMSigCombo" Grid.Column="0" IsEditable="False"
-                              Padding="4,3" FontSize="13"/>
+                              Padding="4,3" FontSize="13" SelectionChanged="PMSigCombo_SelectionChanged"/>
                     <Button Grid.Column="1" Content="Import..." Margin="6,0,0,0" Style="{StaticResource SecondaryButton}" Padding="10,4"
                             Click="PMSigImportButton_Click"/>
                 </Grid>
+                <TextBlock Text="Project Manager name *" Style="{StaticResource FieldLabel}"/>
+                <TextBox x:Name="ProjectManagerNameBox" Style="{StaticResource FieldBox}"/>
 
                 <TextBlock x:Name="ErrorText" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" Margin="0,12,0,0"
                            Visibility="Collapsed"/>

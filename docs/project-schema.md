@@ -62,6 +62,20 @@
 - Typical value: `Signatures/Manager.png`
 - Meaning: project-local relative path to the project manager signature image.
 
+### `inspectorName`
+
+- Type: `string`
+- Required: no
+- Typical value: `Anthony Wintergerst`
+- Meaning: name printed beneath the Special Inspector signature. When empty, the name is derived from the signature file name for backward compatibility.
+
+### `projectManagerName`
+
+- Type: `string`
+- Required: no
+- Typical value: `Ben Zinninger, P.E.`
+- Meaning: name printed beneath the Project Manager signature. When empty, the name is derived from the signature file name for backward compatibility.
+
 ### `nextReportNumber`
 
 - Type: `integer`
@@ -92,7 +106,10 @@ Required fields for a valid project:
 
 ## Optional Fields
 
-There are no optional persisted fields in the current schema. Empty strings still fail project validation for required identity, template, and signature values.
+The `inspectorName` and `projectManagerName` fields are optional. When they are absent or empty,
+Core derives a display name from the corresponding signature file name so legacy projects keep
+working. Empty strings still fail project validation for required identity, template, and
+signature values.
 
 ## Path Rules
 
@@ -126,6 +143,8 @@ Project fields map directly to the template contract:
 - `owner` -> `{project.owner}`
 - `contractManager` -> `{project.contract}`
 - `generalContractor` -> `{project.general}`
+- `inspectorName` -> `{project.inspector.name}` (falls back to the inspector signature file name)
+- `projectManagerName` -> `{project.projectManager.name}` (falls back to the project manager signature file name)
 
 ## Final Report Naming
 

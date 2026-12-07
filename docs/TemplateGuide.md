@@ -20,6 +20,10 @@ The template must contain Word content controls tagged:
 - `inspection.signature.projectManager`
 
 SPINgen replaces the embedded image inside those tagged controls with the current project signatures.
+Typed project names are printed beneath the signatures through the optional
+`{project.inspector.name}` and `{project.projectManager.name}` placeholders. If a legacy project
+has no stored name, SPINgen derives one from the signature file name. If a legacy template still
+contains static names in that line, generation replaces them with the resolved project names.
 
 ## Photos
 
@@ -29,6 +33,8 @@ Photo sections are driven by indexed placeholders such as:
 - `{project.report.photos[1].caption}`
 
 If a report has more photos than the base template supplies, SPINgen clones the repeatable photo layout.
+Photo table cell borders are suppressed during generation so the inserted images print without a
+visible frame, while the table structure, captions, and aspect ratio are preserved.
 
 ## Template Validation Behavior
 

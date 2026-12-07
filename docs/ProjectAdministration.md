@@ -20,6 +20,7 @@ Project settings can be updated after creation. Typical reasons include:
 - correcting project identity fields
 - replacing the approved template
 - replacing signature images
+- updating the typed signature names printed beneath signatures
 - changing display metadata used in generated reports
 
 Editing settings updates project data only. Existing finalized reports are not renamed retroactively.
@@ -57,6 +58,7 @@ Guidance:
 - use clear signature images with transparent or clean backgrounds when possible
 - keep the files project-local rather than referencing a network path
 - replace outdated signatures through project settings so future reports use the new image
+- enter the Special Inspector and Project Manager names beside their signature selectors; these names print beneath the signatures in generated reports
 
 ## Project Validation
 

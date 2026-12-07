@@ -21,6 +21,13 @@ This document is the official contract for supported report-template placeholder
 - `{project.report.observations}`
 - `{project.report.new_discrepancies}`
 - `{project.report.old_discrepancies}`
+- `{project.inspector.name}`
+- `{project.projectManager.name}`
+
+The signature-name placeholders are optional for backward compatibility and render the project's
+typed signature names (with a file-name-derived fallback for legacy projects). Legacy templates
+with static names in the two-name line below the signature controls are rewritten during
+generation.
 
 ## Image Placeholders
 

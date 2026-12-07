@@ -39,6 +39,18 @@ public sealed class Project
     /// </summary>
     public string ProjectManagerSignaturePath { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Name printed beneath the Special Inspector signature. When empty, the name
+    /// is derived from the signature file name for backward compatibility.
+    /// </summary>
+    public string InspectorName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Name printed beneath the Project Manager signature. When empty, the name
+    /// is derived from the signature file name for backward compatibility.
+    /// </summary>
+    public string ProjectManagerName { get; set; } = string.Empty;
+
     public int NextReportNumber { get; set; } = 1;
 
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
@@ -64,6 +76,14 @@ public sealed class Project
         => SignatureStore.Resolve(FolderPath, ProjectManagerSignaturePath).FullPath;
 
     [JsonIgnore]
+    public string ResolvedInspectorDisplayName
+        => ResolveSignatureDisplayName(InspectorName, InspectorSignaturePath);
+
+    [JsonIgnore]
+    public string ResolvedProjectManagerDisplayName
+        => ResolveSignatureDisplayName(ProjectManagerName, ProjectManagerSignaturePath);
+
+    [JsonIgnore]
     public bool HasResolvedLocation
         => !string.IsNullOrWhiteSpace(LocationText)
            && LocationLatitude.HasValue
@@ -75,4 +95,9 @@ public sealed class Project
         => HasResolvedLocation
             ? new ProjectCoordinates(LocationLatitude!.Value, LocationLongitude!.Value, LocationTimeZoneId)
             : null;
+
+    private static string ResolveSignatureDisplayName(string typedName, string signaturePath)
+        => string.IsNullOrWhiteSpace(typedName)
+            ? SignatureStore.DeriveDisplayName(signaturePath)
+            : typedName.Trim();
 }

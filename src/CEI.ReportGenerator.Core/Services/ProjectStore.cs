@@ -8,7 +8,8 @@ public static class ProjectStore
         string contractManager, string generalContractor, string templateSourcePath,
         string inspectorSignaturePath, string projectManagerSignaturePath,
         string? locationText = null, double? locationLatitude = null,
-        double? locationLongitude = null, string? locationTimeZoneId = null)
+        double? locationLongitude = null, string? locationTimeZoneId = null,
+        string? inspectorName = null, string? projectManagerName = null)
     {
         var project = new Project
         {
@@ -21,6 +22,8 @@ public static class ProjectStore
             LocationLatitude = locationLatitude,
             LocationLongitude = locationLongitude,
             LocationTimeZoneId = locationTimeZoneId?.Trim() ?? string.Empty,
+            InspectorName = inspectorName?.Trim() ?? string.Empty,
+            ProjectManagerName = projectManagerName?.Trim() ?? string.Empty,
             FolderPath = Path.GetFullPath(folderPath),
             CreatedUtc = DateTime.UtcNow
         };
@@ -77,7 +80,8 @@ public static class ProjectStore
         string contractManager, string generalContractor, string templateSourcePath,
         string inspectorSignaturePath, string projectManagerSignaturePath,
         string? locationText = null, double? locationLatitude = null,
-        double? locationLongitude = null, string? locationTimeZoneId = null)
+        double? locationLongitude = null, string? locationTimeZoneId = null,
+        string? inspectorName = null, string? projectManagerName = null)
     {
         var trimmedName = name.Trim();
         var trimmedNumber = number.Trim();
@@ -115,6 +119,15 @@ public static class ProjectStore
             candidate.TemplatePath = stagedTemplate.FinalPath;
             candidate.InspectorSignaturePath = stagedInspector.FinalRelativePath;
             candidate.ProjectManagerSignaturePath = stagedProjectManager.FinalRelativePath;
+            if (inspectorName is not null)
+            {
+                candidate.InspectorName = inspectorName.Trim();
+            }
+
+            if (projectManagerName is not null)
+            {
+                candidate.ProjectManagerName = projectManagerName.Trim();
+            }
 
             var errors = Validation.ValidateProject(candidate);
             if (errors.Count > 0)
@@ -420,6 +433,8 @@ public static class ProjectStore
             TemplatePath = project.TemplatePath,
             InspectorSignaturePath = project.InspectorSignaturePath,
             ProjectManagerSignaturePath = project.ProjectManagerSignaturePath,
+            InspectorName = project.InspectorName,
+            ProjectManagerName = project.ProjectManagerName,
             NextReportNumber = project.NextReportNumber,
             CreatedUtc = project.CreatedUtc,
             RelativeFolderPath = project.RelativeFolderPath,
@@ -442,6 +457,8 @@ public static class ProjectStore
         destination.TemplatePath = source.TemplatePath;
         destination.InspectorSignaturePath = source.InspectorSignaturePath;
         destination.ProjectManagerSignaturePath = source.ProjectManagerSignaturePath;
+        destination.InspectorName = source.InspectorName;
+        destination.ProjectManagerName = source.ProjectManagerName;
         destination.NextReportNumber = source.NextReportNumber;
         destination.CreatedUtc = source.CreatedUtc;
         destination.RelativeFolderPath = source.RelativeFolderPath;
@@ -468,6 +485,8 @@ public static class ProjectStore
             TemplatePath = templatePath,
             InspectorSignaturePath = project.InspectorSignaturePath,
             ProjectManagerSignaturePath = project.ProjectManagerSignaturePath,
+            InspectorName = project.InspectorName,
+            ProjectManagerName = project.ProjectManagerName,
             NextReportNumber = project.NextReportNumber,
             CreatedUtc = project.CreatedUtc
         };

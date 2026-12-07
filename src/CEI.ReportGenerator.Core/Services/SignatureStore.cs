@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
 namespace CEI.ReportGenerator.Core.Services;
 
 public enum SignatureResolveStatus
@@ -136,6 +139,36 @@ public static class SignatureStore
 
     public static string SignatureRelativePath(string fileName)
         => $"{ProjectLayout.SignaturesFolderName}/{fileName}";
+
+    /// <summary>
+    /// Builds a human-readable name from a signature file name, for example
+    /// "anthony_wintergerst.png" becomes "Anthony Wintergerst". This is only a
+    /// fallback for projects created before typed signature names were stored.
+    /// </summary>
+    public static string DeriveDisplayName(string? signaturePath)
+    {
+        if (string.IsNullOrWhiteSpace(signaturePath))
+        {
+            return string.Empty;
+        }
+
+        var fileName = Path.GetFileNameWithoutExtension(signaturePath);
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return string.Empty;
+        }
+
+        fileName = Regex.Replace(fileName, @"\s*\(\d+\)$", string.Empty);
+        var spaced = Regex.Replace(fileName, "[-_.]+", " ").Trim();
+        if (spaced.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var culture = CultureInfo.CurrentCulture;
+        var titled = culture.TextInfo.ToTitleCase(spaced.ToLower(culture));
+        return Regex.Replace(titled, @"\s+", " ");
+    }
 
     private static string UniqueFileName(string target)
     {
