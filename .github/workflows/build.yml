@@ -12,10 +12,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET
+      - name: Set up the pinned SDK and .NET 8 Desktop runtime
         uses: actions/setup-dotnet@v4
         with:
+          global-json-file: global.json
+          # The Windows .NET 8 SDK includes the Desktop runtime needed until M5.
           dotnet-version: 8.0.x
+
+      - name: Verify SDK and smoke test runtime
+        shell: pwsh
+        run: |
+          $sdk = dotnet --version
+          if ($LASTEXITCODE -ne 0 -or $sdk -notmatch '^10\.0\.4\d{2}$') {
+            throw "Expected the stable .NET 10.0.4xx SDK selected by global.json, got '$sdk'."
+          }
+          Write-Host "Selected SDK $sdk"
+          $runtimes = dotnet --list-runtimes
+          $runtimes
+          if (-not ($runtimes -match '^Microsoft\.WindowsDesktop\.App 8\.0\.\d+ ')) {
+            throw 'The .NET 8 Windows Desktop runtime is required for smoke tests.'
+          }
 
       - name: Restore
         run: dotnet restore CEI_Report_Gen.sln
