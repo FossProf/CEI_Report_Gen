@@ -16,6 +16,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
+using static CompatibilityChecks;
 
 var root = FindRepoRoot();
 var templatePath = Environment.GetEnvironmentVariable("CEI_TEMPLATE_PATH");
@@ -34,7 +35,8 @@ var workspace = Path.Combine(Path.GetTempPath(), "cei_smoke_" + Guid.NewGuid().T
 Directory.CreateDirectory(workspace);
 Console.WriteLine($"Workspace: {workspace}");
 
-    var keepWorkspace = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CEI_KEEP_WORKSPACE"));
+var keepWorkspace = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CEI_KEEP_WORKSPACE"));
+var failed = false;
 
 try
 {
@@ -1112,63 +1114,21 @@ try
         ApplicationSettingsBehavior.GetStartupReopenProjectPath(nestedStartupSettings, nestedSettingsStore) == nestedProject.FolderPath,
         "reopen-last-project uses the final nested folder");
 
-    var recentProjectsFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "CEIReportGenerator",
-        "recent-projects.json");
-    Directory.CreateDirectory(Path.GetDirectoryName(recentProjectsFile)!);
-    var hadRecentProjectsBackup = File.Exists(recentProjectsFile);
-    var recentProjectsBackup = hadRecentProjectsBackup ? File.ReadAllText(recentProjectsFile) : null;
-    try
+    // RecentProjectStore hardcodes the current user's roaming profile. Exercise the
+    // persisted entry contract without reading or replacing that user's recent list.
+    var recentProjectsFile = Path.Combine(settingsTestRoot, "recent-projects.json");
+    JsonStore.Save(recentProjectsFile, new List<RecentProjectEntry>
     {
-        try
+        new()
         {
-            if (hadRecentProjectsBackup)
-            {
-                File.Delete(recentProjectsFile);
-            }
-
-            RecentProjectStore.Record(nestedProject.Name, nestedProject.FolderPath, 10);
-            var recentEntries = RecentProjectStore.Load(10);
-            Assert(
-                recentEntries.Any(entry => string.Equals(entry.FolderPath, nestedProject.FolderPath, StringComparison.OrdinalIgnoreCase)),
-                "recent-project path uses the nested project folder");
-            RecentProjectStore.Remove(nestedProject.FolderPath);
+            Name = nestedProject.Name,
+            FolderPath = nestedProject.FolderPath,
+            LastOpenedUtc = new DateTime(2025, 1, 2, 12, 0, 0, DateTimeKind.Utc)
         }
-        catch (UnauthorizedAccessException ex)
-        {
-            Console.WriteLine($"  note: skipping recent-project store assertion in restricted environment ({ex.Message})");
-        }
-        catch (IOException ex)
-        {
-            Console.WriteLine($"  note: skipping recent-project store assertion in restricted environment ({ex.Message})");
-        }
-    }
-    finally
-    {
-        try
-        {
-            if (recentProjectsBackup is null)
-            {
-                if (File.Exists(recentProjectsFile))
-                {
-                    File.Delete(recentProjectsFile);
-                }
-            }
-            else
-            {
-                File.WriteAllText(recentProjectsFile, recentProjectsBackup);
-            }
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            Console.WriteLine($"  note: skipping recent-project cleanup restore in restricted environment ({ex.Message})");
-        }
-        catch (IOException ex)
-        {
-            Console.WriteLine($"  note: skipping recent-project cleanup restore in restricted environment ({ex.Message})");
-        }
-    }
+    });
+    var recentEntry = JsonStore.Load<List<RecentProjectEntry>>(recentProjectsFile)?.Single();
+    Assert(recentEntry is not null && recentEntry.FolderPath == nestedProject.FolderPath && ProjectLayout.IsValidProjectFolder(recentEntry.FolderPath),
+        "recent-project JSON round trip retains a valid nested project folder");
 
     Console.WriteLine("\n== Signature store ==");
     var sigNames = SignatureStore.ListSignatureFiles(project.FolderPath);
@@ -1266,6 +1226,7 @@ try
       "nextReportNumber": 1
     }
     """);
+    var portableSnapshot = Snapshot(relativeJsonDir);
     var portableProject = ProjectStore.Load(Path.Combine(relativeJsonDir, "project.json"));
     Assert(portableProject is not null, "portable project loaded");
     Assert(Path.IsPathRooted(portableProject!.FolderPath), "relative folder path normalized to absolute");
@@ -1277,6 +1238,7 @@ try
         "relative template path resolved against project folder");
     Console.WriteLine("    ok: relative folderPath/templatePath resolved at load");
 
+    AssertUnchanged(relativeJsonDir, portableSnapshot, "loading relative project JSON");
     ProjectStore.Save(portableProject);
     var savedJson = File.ReadAllText(Path.Combine(relativeJsonDir, "project.json"));
     var savedDoc = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(savedJson);
@@ -1287,6 +1249,9 @@ try
         savedDoc.GetProperty("templatePath").GetString() == "Template.docx",
         "save preserves relative templatePath");
     Console.WriteLine("    ok: save keeps relative folderPath/templatePath portable");
+
+    Console.WriteLine("\n== Legacy JSON compatibility and project isolation ==");
+    VerifyLegacyJson(workspace, photoFiles[0], photoFiles[2]);
 
     foreach (var w in new[] { "Sunny", "Partly Cloudy", "Overcast", "Rainy" })
     {
@@ -1299,19 +1264,24 @@ try
     }
 
     Console.WriteLine("\n== 0-4 photo generation ==");
-    var baselineErrors = ValidateDocument(templatePath);
-    Console.WriteLine($"  Original template validation errors (pre-existing): {baselineErrors.Count}");
+    using (var template = WordprocessingDocument.Open(templatePath, false))
+        VerifyValidation(template.MainDocumentPart!, 2, "approved template");
+
+    // The first two template images are identical. Use distinct bytes to expose swapped relationships.
+    string[] orderedMedia = [photoFiles[0], photoFiles[2], photoFiles[4], photoFiles[5]];
+    Assert(orderedMedia.Select(FileHash).Distinct().Count() == 4, "photo order fixture has four distinct images");
 
     InspectionReport? finalizeReport = null;
     GenerationResult? finalizeResult = null;
 
     for (var photoCount = 0; photoCount <= 4; photoCount++)
     {
-        var report = MakeReport(project, photoCount + 1, photoCount, "Sunny", photoFiles);
+        var report = MakeReport(project, photoCount + 1, photoCount, "Sunny", orderedMedia);
+        report.Observations = "Reason: Check steel connections.\r\nObservations: All welds visually inspected and found acceptable.\r\nResults: No repairs required.";
         var result = ReportGenerator.GenerateDraft(project, report);
         Console.WriteLine($"  {photoCount} photo(s): generated {result.OutputPath}");
         Assert(File.Exists(result.OutputPath), $"{photoCount}-photo docx output exists");
-        VerifyGeneratedDocument(result.OutputPath, photoCount, baselineErrors, templatePath);
+        VerifyGeneratedDocument(result.OutputPath, photoCount, orderedMedia, templatePath);
 
         if (photoCount == 3)
         {
@@ -1334,11 +1304,12 @@ try
         generalContractor: "General Contractor",
         templateSourcePath: templatePath,
         inspectorSignaturePath: photoFiles[0],
-        projectManagerSignaturePath: photoFiles[1],
+        projectManagerSignaturePath: photoFiles[2],
         inspectorName: "Jane Q. Inspector",
         projectManagerName: "Ben Zinninger, P.E.");
     var namedReport = MakeReport(namedProject, 1, 1, "Sunny", photoFiles);
     var namedResult = ReportGenerator.GenerateDraft(namedProject, namedReport);
+    VerifySignatureRoles(namedResult.OutputPath, photoFiles[0], photoFiles[2]);
     var namedText = ReadBodyText(namedResult.OutputPath);
     Assert(namedText.Contains("Jane Q. Inspector", StringComparison.Ordinal), "typed inspector name rendered under signature");
     Assert(namedText.Contains("Ben Zinninger, P.E.", StringComparison.Ordinal), "typed project manager name rendered under signature");
@@ -1488,7 +1459,9 @@ try
 
     var finalReportPath = ProjectLayout.FinalReportPath(project, finalizeReport);
     Assert(!File.Exists(finalReportPath), "final report file does not exist before accept");
-    ReportGenerator.FinalizeReport(project, finalizeReport, finalizeResult!.OutputPath);
+    var acceptedPreviewHash = FileHash(finalizeResult!.OutputPath);
+    ReportGenerator.FinalizeReport(project, finalizeReport, finalizeResult.OutputPath);
+    Assert(FileHash(finalReportPath) == acceptedPreviewHash, "final DOCX preserves the accepted preview bytes");
     Assert(finalizeReport.Status == ReportStatus.Final, "report status is Final");
     Assert(File.Exists(finalReportPath), "final report file exists after accept");
     Assert(Path.GetFileName(finalReportPath) == "2026-08-05 Demo Project SPIN Report #4.docx", "final report file uses the SPIN naming pattern");
@@ -1864,6 +1837,7 @@ try
     Directory.CreateDirectory(historicalArchiveFolder);
     var historicalSourceDocx = Path.Combine(historicalArchiveFolder, "2025-07-10 CMF Structural Repairs SPIN Report #216.docx");
     File.Copy(templatePath, historicalSourceDocx);
+    var historicalSourceHash = FileHash(historicalSourceDocx);
 
     var historicalImportRequest = new HistoricalReportImportRequest
     {
@@ -1943,6 +1917,7 @@ try
     var historicalReportJsonBeforeCollision = File.ReadAllBytes(historicalImportResult.ReportJsonPath);
     var historicalCollisionSourceDocx = Path.Combine(historicalArchiveFolder, "2025-07-10 Duplicate Historical Report #216.docx");
     File.Copy(templatePath, historicalCollisionSourceDocx);
+    var collisionArchive = Snapshot(historicalArchiveFolder);
     var historicalCollisionResult = HistoricalReportImportService.Import(
         historicalImportProject,
         historicalImportRequest with { SourceDocumentPath = historicalCollisionSourceDocx });
@@ -1964,6 +1939,8 @@ try
         });
     Assert(historicalFolderConflict.Status == HistoricalReportImportStatus.FolderConflict, "historical import returns a controlled folder conflict when canonical folder already exists");
 
+    AssertUnchanged(historicalArchiveFolder, collisionArchive, "duplicate and folder conflict checks");
+    Assert(FileHash(historicalSourceDocx) == historicalSourceHash, "historical import preserves original source SHA-256");
     File.Delete(historicalSourceDocx);
     var historicalReloadedProject = ProjectStore.Load(historicalImportProject.FolderPath)!;
     var historicalReloadedResult = ReportStore.LoadAllReports(historicalReloadedProject);
@@ -2033,6 +2010,7 @@ try
     Directory.CreateDirectory(deleteImportedArchiveFolder);
     var deleteImportedSourceDocx = Path.Combine(deleteImportedArchiveFolder, "2025-07-11 Historical Delete Report #44.docx");
     File.Copy(templatePath, deleteImportedSourceDocx);
+    var deleteArchive = Snapshot(deleteImportedArchiveFolder);
     var deleteImportedResult = HistoricalReportImportService.Import(
         deleteImportedProject,
         new HistoricalReportImportRequest
@@ -2052,6 +2030,7 @@ try
     Assert(ReportStore.DeleteReport(deleteImportedProject, 44) == ReportStore.DeleteReportStatus.Deleted, "historical imported report deletes through the normal delete path");
     Assert(!Directory.Exists(deleteImportedResult.ReportFolder), "historical delete removes the canonical report folder");
     Assert(File.Exists(deleteImportedSourceDocx), "historical delete does not delete the source archive DOCX");
+    AssertUnchanged(deleteImportedArchiveFolder, deleteArchive, "import and delete");
 
     Console.WriteLine("\n== Historical import commit engine ==");
     var batchImportProject = ProjectStore.Create(
@@ -2086,6 +2065,7 @@ try
     File.Copy(templatePath, batchSource300, overwrite: true);
     File.Copy(templatePath, batchSource301, overwrite: true);
     File.Copy(templatePath, batchSource302, overwrite: true);
+    var batchArchive = Snapshot(batchArchiveFolder);
 
     var batchSession = new HistoricalScanSession
     {
@@ -2158,6 +2138,7 @@ try
     Assert(batchReviewSession.Items.First(item => item.WorkingRequest?.Number == 300).ImportStatus == HistoricalImportItemStatus.Imported, "batch review item status flips to Imported after success");
     Assert(batchReviewSession.Items.First(item => item.WorkingRequest?.Number == 301).ImportStatus == HistoricalImportItemStatus.Conflict, "batch review item status shows per-report import failure");
 
+    AssertUnchanged(batchArchiveFolder, batchArchive, "batch commit including conflicts");
     Console.WriteLine("\n== Historical import commit engine rejects invalid destination ==");
     var invalidDestinationFolder = Path.Combine(workspace, "historical_invalid_destination");
     var invalidDestinationReportsFolder = Path.Combine(invalidDestinationFolder, ProjectLayout.ReportsFolderName);
@@ -2332,7 +2313,9 @@ try
     Assert(filenameMissing.ReportNumber is null && filenameMissing.Date is null, "historical filename parser leaves missing fields empty");
     Assert(filenameMissing.Warnings.Count == 2, "historical filename parser warns when date and number are missing");
 
+    var parseHash = FileHash(finalizedImporterDocx);
     var parsedImporterDocx = HistoricalDocumentParser.Parse(finalizedImporterDocx);
+    Assert(FileHash(finalizedImporterDocx) == parseHash, "historical parsing preserves finalized source SHA-256");
     Assert(parsedImporterDocx.Success, "historical parser succeeds on a finalized SPINgen DOCX");
     Assert(parsedImporterDocx.Status == HistoricalReportParseStatus.Parsed, "historical parser returns Parsed when no warnings are present");
     Assert(parsedImporterDocx.Request is not null, "historical parser produces an import request");
@@ -2417,6 +2400,7 @@ try
     Directory.CreateDirectory(nestedScanFolder);
     File.Copy(longDateDocx, Path.Combine(nestedScanFolder, "Historical long date.docx"), overwrite: true);
 
+    var scanArchive = Snapshot(scanRoot);
     var productionScanner = new HistoricalReportScanner(new HistoricalDocumentParser());
     var flatScan = productionScanner.Scan(new HistoricalReportScanOptions
     {
@@ -2558,6 +2542,7 @@ try
     Assert(!invalidReviewItem.TryMarkReady(new HistoricalReviewValidator(), out var invalidReviewMessages), "historical review validator blocks ready state for invalid corrected data");
     Assert(invalidReviewMessages.Count >= 2, "historical review validator returns concrete validation messages");
 
+    AssertUnchanged(scanRoot, scanArchive, "historical scan and review");
     Console.WriteLine("\n== Repository hygiene rules present ==");
     var gitIgnore = File.ReadAllText(Path.Combine(root, ".gitignore"));
     Assert(gitIgnore.Contains("projects/*", StringComparison.Ordinal), "projects runtime data ignored");
@@ -2574,13 +2559,11 @@ try
     Assert(!trackedFiles.Any(p => p.EndsWith(".tmp.docx", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".finalizing.docx", StringComparison.OrdinalIgnoreCase)),
         "no temp or finalizing docx files are tracked");
 
-    Console.WriteLine("\nALL SMOKE TESTS PASSED");
-    return 0;
 }
 catch (Exception ex)
 {
     Console.WriteLine($"FAIL: {ex}");
-    return 1;
+    failed = true;
 }
 finally
 {
@@ -2592,14 +2575,30 @@ finally
     {
         try
         {
-            Directory.Delete(workspace, recursive: true);
+            try
+            {
+                Directory.Delete(workspace, recursive: true);
+            }
+            catch (IOException) when (Directory.Exists(workspace))
+            {
+                // A failed malformed-DOCX open can leave a handle awaiting finalization.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                Directory.Delete(workspace, recursive: true);
+            }
         }
-        catch
+        catch (Exception ex)
         {
-            // best effort cleanup
+            Console.WriteLine($"FAIL: could not clean smoke workspace {workspace}: {ex.Message}");
+            failed = true;
         }
     }
 }
+
+if (failed) return 1;
+Console.WriteLine($"Assertions passed: {AssertionCount}");
+Console.WriteLine("\nALL SMOKE TESTS PASSED");
+return 0;
 
 static InspectionReport MakeReport(Project project, int number, int photoCount, string weather, string[] mediaFiles)
 {
@@ -2777,13 +2776,14 @@ static void ExpectActionFailure(Action action, Func<string, bool> messageCheck)
     }
 }
 
-static void VerifyGeneratedDocument(string docxPath, int photoCount, List<string> baselineErrors, string templatePath)
+static void VerifyGeneratedDocument(string docxPath, int photoCount, string[] orderedMedia, string templatePath)
 {
     using var doc = WordprocessingDocument.Open(docxPath, false);
     var mainPart = doc.MainDocumentPart!;
     var body = mainPart.Document.Body!;
     var bodyText = string.Concat(body.Descendants<Text>().Select(t => t.Text));
 
+    VerifyReportFields(body, photoCount + 1);
     Assert(!bodyText.Contains("{project.", StringComparison.Ordinal), "no unresolved template placeholders");
 
     if (photoCount == 0)
@@ -2799,16 +2799,7 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, List<string
         Assert(bodyText.Contains("Inspection photo " + photoCount + " documentation."), $"photo {photoCount} caption filled");
     }
 
-    Assert(bodyText.Contains("Demo Project"), "project name filled");
-    Assert(bodyText.Contains("24-1042"), "project number filled");
-    Assert(bodyText.Contains("2026-08-05"), "inspection date filled with template date format");
-    Assert(bodyText.Contains("Acme Builders LLC"), "general contractor filled");
-    Assert(bodyText.Contains("Anthony Wintergerst"), "inspector filled");
-    Assert(bodyText.Contains("All welds visually inspected and found acceptable."), "observations filled");
     Assert(!bodyText.Contains("Repeat this photo page", StringComparison.OrdinalIgnoreCase), "template instructions removed from output");
-    var observationsParagraph = body.Descendants<Paragraph>()
-        .First(p => p.InnerText.Contains("All welds visually inspected", StringComparison.Ordinal));
-    Assert(observationsParagraph.Descendants<Break>().Count() == 2, "carriage returns preserved as line breaks");
 
     var blips = body.Descendants<A.Blip>().ToList();
     Assert(blips.Count >= photoCount + 2, $"expected at least {photoCount + 2} blips (photos + signatures), found {blips.Count}");
@@ -2828,31 +2819,16 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, List<string
     Assert(sdtElements.All(b => b.Descendants<A.Blip>().Count() == 1),
         "each signature content control contains exactly one signature drawing");
 
-    AssertPhotoSizing(mainPart, body, photoCount);
+    AssertPhotoSizing(mainPart, body, photoCount, orderedMedia);
     AssertPhotoTablesBorderless(body, photoCount);
 
     AssertLogosUnchanged(templatePath, docxPath);
 
-    var validator = new DocumentFormat.OpenXml.Validation.OpenXmlValidator();
-    var validationErrors = validator.Validate(mainPart.Document)
-        .Select(e => NormalizePath(e.Path?.XPath) + ": " + e.Description)
-        .Distinct()
-        .ToList();
-    var newErrors = validationErrors.Where(e => !baselineErrors.Contains(e)).ToList();
-    if (newErrors.Count > 0)
-    {
-        Console.WriteLine("  NEW OpenXml validation errors (not in template):");
-        foreach (var error in newErrors.Take(20))
-        {
-            Console.WriteLine($"    {error}");
-        }
-    }
-
-    Assert(newErrors.Count == 0, "generated document introduces no new OpenXml validation errors");
+    VerifyValidation(mainPart, 1 + (photoCount + 1) / 2, $"{photoCount}-photo report");
     Console.WriteLine($"  Document verified: {blips.Count} images embedded, no unresolved placeholders.");
 }
 
-static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCount)
+static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCount, string[] orderedMedia)
 {
     const long PhotoHeightEmu = 3474720; // 3.8 inches (two photos + captions per page)
     var photos = body.Descendants<DW.Inline>()
@@ -2860,8 +2836,12 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
         .ToList();
     Assert(photos.Count == photoCount, $"expected {photoCount} photo drawing(s) at 3.8-inch height, found {photos.Count}");
 
-    foreach (var photo in photos)
+    for (var index = 0; index < photos.Count; index++)
     {
+        var photo = photos[index];
+        var caption = photo.Ancestors<TableRow>().First().NextSibling<TableRow>()?.InnerText;
+        Assert(caption == $"Photo {index + 1}: Inspection photo {index + 1} documentation.",
+            $"photo {index + 1} has its matching caption, got '{caption}'");
         var blip = photo.Descendants<A.Blip>().First();
         var part = (ImagePart)mainPart.GetPartById(blip.Embed!);
         var temp = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".img");
@@ -2873,6 +2853,7 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
                 source.CopyTo(file);
             }
 
+            Assert(FileHash(temp) == FileHash(orderedMedia[index]), $"photo {index + 1} embeds the expected image in order");
             var (naturalWidth, naturalHeight) = ImageInfo.GetPixelSize(temp);
             var expectedCx = (long)(PhotoHeightEmu * (double)naturalWidth / naturalHeight);
             Assert(Math.Abs(expectedCx - photo.Extent!.Cx!.Value) <= 1,
@@ -2992,12 +2973,6 @@ static void CopyDirectory(string source, string destination)
     }
 }
 
-static string FileHash(string path)
-{
-    using var stream = File.OpenRead(path);
-    return Convert.ToHexString(SHA256.HashData(stream));
-}
-
 static IReadOnlyList<string> GitTrackedFiles(string workingDirectory)
 {
     var process = new Process
@@ -3039,36 +3014,6 @@ static void ExtractTemplateMedia(string docxPath, string destination)
             entry.ExtractToFile(Path.Combine(destination, name), overwrite: true);
         }
     }
-}
-
-static List<string> ValidateDocument(string docxPath)
-{
-    using var doc = WordprocessingDocument.Open(docxPath, false);
-    var validator = new DocumentFormat.OpenXml.Validation.OpenXmlValidator();
-    return validator.Validate(doc.MainDocumentPart!.Document)
-        .Select(e => NormalizePath(e.Path?.XPath) + ": " + e.Description)
-        .Distinct()
-        .ToList();
-}
-
-static string NormalizePath(string? xpath)
-{
-    if (string.IsNullOrEmpty(xpath))
-    {
-        return string.Empty;
-    }
-
-    return System.Text.RegularExpressions.Regex.Replace(xpath, @"\[\d+\]", "[N]");
-}
-
-static void Assert(bool condition, string message)
-{
-    if (!condition)
-    {
-        throw new InvalidOperationException($"Assertion failed: {message}");
-    }
-
-    Console.WriteLine($"  ok: {message}");
 }
 
 static ApplicationSettings CreateWorkspaceBackedSettings(string settingsTestRoot, string projectsFolderName)
