@@ -40,11 +40,11 @@ runtime/user data and must not be committed to the repository.
 
 - Use a supported Windows x64 installation.
 - Build with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The repository's `global.json` selects the latest installed stable 10.0.4xx patch starting at 10.0.405.
-- All six projects still target `net8.0-windows`. Install the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) separately to run local framework-dependent builds and smoke tests. The .NET 10 SDK alone does not supply it. This requirement is temporary until the M5 retargeting. The self-contained Generator release includes its runtime.
+- All six projects target `net10.0-windows`. The Windows x64 SDK includes the .NET 10 Desktop Runtime needed for framework-dependent app builds and smoke tests. On a machine without the SDK, install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) to run those builds. The self-contained Generator release includes its runtime.
 
 ## Build and run
 
-From the repository root, confirm the selected SDK and check for `Microsoft.WindowsDesktop.App 8.0.x` before running the app.
+From the repository root, confirm the selected SDK and check for `Microsoft.WindowsDesktop.App 10.0.x` before running the app.
 
 ```powershell
 dotnet --version
@@ -207,7 +207,7 @@ never overwrite the final report, and never consume the report number.
 
 ```powershell
 dotnet build src/CEI.ReportGenerator.SmokeTests --configuration Debug
-dotnet src\CEI.ReportGenerator.SmokeTests\bin\Debug\net8.0-windows\CEI.ReportGenerator.SmokeTests.dll
+dotnet src\CEI.ReportGenerator.SmokeTests\bin\Debug\net10.0-windows\CEI.ReportGenerator.SmokeTests.dll
 ```
 
 Set `CEI_KEEP_WORKSPACE=1` to keep the temporary workspace the test uses for inspection.

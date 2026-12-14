@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = $PSScriptRoot
 $solution = Join-Path $repoRoot 'CEI_Report_Gen.sln'
-$appExe = Join-Path $repoRoot ("src\CEI.ReportGenerator.App\bin\{0}\net8.0-windows\CEI.ReportGenerator.App.exe" -f $Configuration)
+$appExe = Join-Path $repoRoot ("src\CEI.ReportGenerator.App\bin\{0}\net10.0-windows\CEI.ReportGenerator.App.exe" -f $Configuration)
 
 $commit = $null
 try

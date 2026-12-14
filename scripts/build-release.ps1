@@ -26,7 +26,7 @@ $releaseDir = Join-Path $repoRoot 'artifacts\release'
 $generatedWxs = Join-Path $repoRoot 'installer\CEI.ReportGenerator.Installer\GeneratedFiles.wxs'
 $solution = Join-Path $repoRoot 'CEI_Report_Gen.sln'
 $appProject = Join-Path $repoRoot 'src\CEI.ReportGenerator.App\CEI.ReportGenerator.App.csproj'
-$smokeTestDll = Join-Path $repoRoot "src\CEI.ReportGenerator.SmokeTests\bin\$Configuration\net8.0-windows\CEI.ReportGenerator.SmokeTests.dll"
+$smokeTestDll = Join-Path $repoRoot "src\CEI.ReportGenerator.SmokeTests\bin\$Configuration\net10.0-windows\CEI.ReportGenerator.SmokeTests.dll"
 
 try {
     $metadata = Get-AppReleaseMetadata -RepositoryRoot $repoRoot
