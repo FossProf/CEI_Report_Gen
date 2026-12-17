@@ -36,6 +36,10 @@ jobs:
             throw 'The .NET 10 Windows Desktop runtime is required for smoke tests.'
           }
 
+      - name: Audit dependency security
+        shell: pwsh
+        run: ./scripts/Test-DependencySecurity.ps1
+
       - name: Restore
         run: dotnet restore CEI_Report_Gen.sln
 
