@@ -43,8 +43,17 @@ jobs:
       - name: Restore
         run: dotnet restore CEI_Report_Gen.sln
 
-      - name: Build
-        run: dotnet build CEI_Report_Gen.sln --configuration Release --no-restore
+      - name: Build solution (Debug)
+        run: dotnet build CEI_Report_Gen.sln --configuration Debug --no-restore -p:TreatWarningsAsErrors=true
 
-      - name: Smoke Tests
+      - name: Run smoke tests (Debug)
+        run: dotnet src/CEI.ReportGenerator.SmokeTests/bin/Debug/net10.0-windows/CEI.ReportGenerator.SmokeTests.dll
+
+      - name: Build solution (Release)
+        run: dotnet build CEI_Report_Gen.sln --configuration Release --no-restore -p:TreatWarningsAsErrors=true
+
+      - name: Run smoke tests (Release)
         run: dotnet src/CEI.ReportGenerator.SmokeTests/bin/Release/net10.0-windows/CEI.ReportGenerator.SmokeTests.dll
+
+      - name: Build UpdateTemplateTags (Release)
+        run: dotnet build tools/UpdateTemplateTags/UpdateTemplateTags.csproj --configuration Release --no-restore -p:TreatWarningsAsErrors=true
