@@ -580,11 +580,12 @@ try
     File.Copy(readinessTemplatePath, invalidTemplatePath);
     using (var broken = WordprocessingDocument.Open(invalidTemplatePath, true))
     {
-        var firstAlias = broken.MainDocumentPart!.Document.Body!
+        var brokenRoot = RequireDocumentRoot(RequireMainPart(broken));
+        var firstAlias = RequireBody(brokenRoot)
             .Descendants<SdtElement>()
             .First();
         firstAlias.Remove();
-        broken.MainDocumentPart.Document.Save();
+        brokenRoot.Save();
     }
 
     var invalidTemplateProject = ProjectStore.Load(readinessProjectFolder)!;
@@ -1265,7 +1266,7 @@ try
 
     Console.WriteLine("\n== 0-4 photo generation ==");
     using (var template = WordprocessingDocument.Open(templatePath, false))
-        VerifyValidation(template.MainDocumentPart!, 2, "approved template");
+        VerifyValidation(RequireMainPart(template), 2, "approved template");
 
     // The first two template images are identical. Use distinct bytes to expose swapped relationships.
     string[] orderedMedia = [photoFiles[0], photoFiles[2], photoFiles[4], photoFiles[5]];
@@ -1325,14 +1326,15 @@ try
     File.Copy(templatePath, legacyTemplatePath);
     using (var legacyDocument = WordprocessingDocument.Open(legacyTemplatePath, true))
     {
-        var legacyBody = legacyDocument.MainDocumentPart!.Document.Body!;
+        var legacyRoot = RequireDocumentRoot(RequireMainPart(legacyDocument));
+        var legacyBody = RequireBody(legacyRoot);
         var inspectorPlaceholder = legacyBody.Descendants<Text>().FirstOrDefault(t => t.Text == "{project.inspector.name}");
         var projectManagerPlaceholder = legacyBody.Descendants<Text>().FirstOrDefault(t => t.Text == "{project.projectManager.name}");
         Assert(inspectorPlaceholder is not null, "legacy template setup found inspector placeholder");
         Assert(projectManagerPlaceholder is not null, "legacy template setup found project manager placeholder");
         inspectorPlaceholder!.Text = "Anthony Wintergerst";
         projectManagerPlaceholder!.Text = "Ben Zinninger, P.E.";
-        legacyDocument.MainDocumentPart.Document.Save();
+        legacyRoot.Save();
     }
 
     var legacyProject = ProjectStore.Create(
@@ -1377,7 +1379,7 @@ try
     var noCaptionResult = ReportGenerator.GenerateDraft(project, noCaptionReport);
     using (var doc = WordprocessingDocument.Open(noCaptionResult.OutputPath, false))
     {
-        var noCaptionBody = doc.MainDocumentPart!.Document.Body!;
+        var noCaptionBody = RequireBody(RequireDocumentRoot(RequireMainPart(doc)));
         var noCaptionText = string.Concat(noCaptionBody.Descendants<Text>().Select(t => t.Text));
         Assert(!noCaptionText.Contains("Photo 1:"), "empty caption omits colon after Photo 1");
         Assert(!noCaptionText.Contains("Photo 2:"), "empty caption omits colon after Photo 2");
@@ -1405,8 +1407,9 @@ try
     File.Copy(templatePath, unresolvedTemplate);
     using (var invalid = WordprocessingDocument.Open(unresolvedTemplate, true))
     {
-        invalid.MainDocumentPart!.Document.Body!.Append(new Paragraph(new Run(new Text("{project.unknown}"))));
-        invalid.MainDocumentPart.Document.Save();
+        var invalidRoot = RequireDocumentRoot(RequireMainPart(invalid));
+        RequireBody(invalidRoot).Append(new Paragraph(new Run(new Text("{project.unknown}"))));
+        invalidRoot.Save();
     }
 
     var invalidOutputProject = ProjectStore.Load(projectFolder)!;
@@ -1422,11 +1425,12 @@ try
     File.Copy(templatePath, badTemplate);
     using (var broken = WordprocessingDocument.Open(badTemplate, true))
     {
-        var firstTag = broken.MainDocumentPart!.Document.Body!
+        var brokenRoot = RequireDocumentRoot(RequireMainPart(broken));
+        var firstTag = RequireBody(brokenRoot)
             .Descendants<SdtElement>()
             .First(b => b.SdtProperties?.GetFirstChild<SdtAlias>()?.Val?.Value is not null);
         firstTag.Remove();
-        broken.MainDocumentPart.Document.Save();
+        brokenRoot.Save();
     }
 
     var brokenProject = ProjectStore.Load(projectFolder)!;
@@ -2559,6 +2563,8 @@ try
     Assert(!trackedFiles.Any(p => p.EndsWith(".tmp.docx", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".finalizing.docx", StringComparison.OrdinalIgnoreCase)),
         "no temp or finalizing docx files are tracked");
 
+    Console.WriteLine("\n== Required OpenXML roots and output safety ==");
+    VerifyMissingRoots(workspace, finalReportPath);
 }
 catch (Exception ex)
 {
@@ -2776,11 +2782,82 @@ static void ExpectActionFailure(Action action, Func<string, bool> messageCheck)
     }
 }
 
+static void VerifyMissingRoots(string workspace, string validReport)
+{
+    static void ExpectMissingRoot(Action action, string diagnostic)
+    {
+        try
+        {
+            action();
+            throw new InvalidOperationException($"Expected fixture failure: {diagnostic}");
+        }
+        catch (InvalidDataException ex)
+        {
+            Assert(ex.Message.Contains(diagnostic, StringComparison.Ordinal), ex.Message);
+        }
+    }
+
+    var folder = Directory.CreateDirectory(Path.Combine(workspace, "missing_roots")).FullName;
+    var existing = Path.Combine(folder, "existing.docx");
+    var fresh = Path.Combine(folder, "new.docx");
+    File.Copy(validReport, existing);
+    var originalHash = FileHash(existing);
+
+    foreach (var (name, diagnostic) in new[]
+    {
+        ("empty", "The template has no main document root."),
+        ("bodyless", "The template has no document body.")
+    })
+    {
+        var path = Path.Combine(folder, name + ".docx");
+        using (var package = WordprocessingDocument.Create(path, DocumentFormat.OpenXml.WordprocessingDocumentType.Document))
+        {
+            var part = package.AddMainDocumentPart();
+            if (name == "empty")
+                part.GetStream(FileMode.Create).Dispose();
+            else
+                part.Document = new Document();
+        }
+
+        // Exercise the filler directly so template preflight cannot mask a missing guard.
+        var project = new Project { TemplatePath = path };
+        foreach (var output in new[] { fresh, existing })
+        {
+            try
+            {
+                TemplateFiller.Generate(project, new InspectionReport(), output, overwriteExistingOutput: true);
+                throw new InvalidOperationException($"Generation succeeded with the {name} template.");
+            }
+            catch (GenerationException ex)
+            {
+                Assert(ex.Stage == GenerationStage.CopyTemplate && ex.Errors.Contains(diagnostic),
+                    $"{name} template rejected before writing {Path.GetFileName(output)}: {ex.Message}");
+            }
+        }
+        Assert(!File.Exists(fresh) && FileHash(existing) == originalHash &&
+            !Directory.EnumerateFiles(folder, "*.tmp.docx").Any(),
+            $"{name} template leaves no new output or temporary file and preserves the finalized copy");
+    }
+
+    using var empty = WordprocessingDocument.Open(Path.Combine(folder, "empty.docx"), false);
+    ExpectMissingRoot(() => VerifyValidation(RequireMainPart(empty), 1, "empty root"), "missing the document root");
+
+    var headerPath = Path.Combine(folder, "empty_header.docx");
+    using (var package = WordprocessingDocument.Create(headerPath, DocumentFormat.OpenXml.WordprocessingDocumentType.Document))
+    {
+        var part = package.AddMainDocumentPart();
+        part.Document = new Document(new Body());
+        part.AddNewPart<HeaderPart>().GetStream(FileMode.Create).Dispose();
+    }
+    using var headerFixture = WordprocessingDocument.Open(headerPath, false);
+    ExpectMissingRoot(() => HeaderImageHashes(RequireMainPart(headerFixture).HeaderParts), "missing the header root");
+}
+
 static void VerifyGeneratedDocument(string docxPath, int photoCount, string[] orderedMedia, string templatePath)
 {
     using var doc = WordprocessingDocument.Open(docxPath, false);
-    var mainPart = doc.MainDocumentPart!;
-    var body = mainPart.Document.Body!;
+    var mainPart = RequireMainPart(doc);
+    var body = RequireBody(RequireDocumentRoot(mainPart));
     var bodyText = string.Concat(body.Descendants<Text>().Select(t => t.Text));
 
     VerifyReportFields(body, photoCount + 1);
@@ -2912,8 +2989,8 @@ static void AssertLogosUnchanged(string templatePath, string outputPath)
     using var template = WordprocessingDocument.Open(templatePath, false);
     using var output = WordprocessingDocument.Open(outputPath, false);
 
-    var templateHashes = HeaderImageHashes(template.MainDocumentPart!.HeaderParts);
-    var outputHashes = HeaderImageHashes(output.MainDocumentPart!.HeaderParts);
+    var templateHashes = HeaderImageHashes(RequireMainPart(template).HeaderParts);
+    var outputHashes = HeaderImageHashes(RequireMainPart(output).HeaderParts);
     Assert(templateHashes.Count > 0, "template headers contain logo images");
     Assert(templateHashes.SequenceEqual(outputHashes), "CEI header logos unchanged by generation");
 }
@@ -2923,7 +3000,9 @@ static List<string> HeaderImageHashes(IEnumerable<HeaderPart> headerParts)
     var hashes = new List<string>();
     foreach (var headerPart in headerParts)
     {
-        foreach (var blip in headerPart.Header.Descendants<A.Blip>())
+        var header = headerPart.Header
+            ?? throw new InvalidDataException($"Fixture is missing the header root in {headerPart.Uri}.");
+        foreach (var blip in header.Descendants<A.Blip>())
         {
             var imagePart = (ImagePart)headerPart.GetPartById(blip.Embed!);
             using var stream = imagePart.GetStream();
@@ -2953,7 +3032,8 @@ static string FindRepoRoot()
 static string ReadBodyText(string docxPath)
 {
     using var doc = WordprocessingDocument.Open(docxPath, false);
-    return string.Concat(doc.MainDocumentPart!.Document.Body!.Descendants<Text>().Select(t => t.Text));
+    var body = RequireBody(RequireDocumentRoot(RequireMainPart(doc)));
+    return string.Concat(body.Descendants<Text>().Select(t => t.Text));
 }
 
 static void CopyDirectory(string source, string destination)

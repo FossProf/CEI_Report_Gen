@@ -40,6 +40,15 @@ internal static class CompatibilityChecks
             : $"{operation}: changed files: {string.Join(", ", changed)}");
     }
 
+    public static MainDocumentPart RequireMainPart(WordprocessingDocument document) =>
+        document.MainDocumentPart ?? throw new InvalidDataException("Fixture is missing its main document part.");
+
+    public static Document RequireDocumentRoot(MainDocumentPart part) =>
+        part.Document ?? throw new InvalidDataException($"Fixture is missing the document root in {part.Uri}.");
+
+    public static Body RequireBody(Document root) =>
+        root.Body ?? throw new InvalidDataException("Fixture is missing the main document body.");
+
     // Six distinct Office 2007 validation identities recur once per table. Never derive
     // expectations from the template being tested, or collapse unexpected duplicates.
     public static void VerifyValidation(MainDocumentPart part, int tableCount, string scenario)
@@ -50,7 +59,7 @@ internal static class CompatibilityChecks
         var expected = attributes.Select(name =>
             $"Sch_UndeclaredAttribute|/word/document.xml|{path}|The '{ns}:{name}' attribute is not declared.")
             .ToHashSet(StringComparer.Ordinal);
-        var actual = new OpenXmlValidator().Validate(part.Document)
+        var actual = new OpenXmlValidator().Validate(RequireDocumentRoot(part))
             .Select(error => new
             {
                 Path = error.Path?.XPath ?? "",
@@ -118,8 +127,8 @@ internal static class CompatibilityChecks
     public static void VerifySignatureRoles(string path, string inspector, string manager)
     {
         using var document = WordprocessingDocument.Open(path, false);
-        var part = document.MainDocumentPart!;
-        var controls = part.Document.Descendants<SdtElement>();
+        var part = RequireMainPart(document);
+        var controls = RequireDocumentRoot(part).Descendants<SdtElement>();
         foreach (var (alias, file) in new[] { ("inspection.signature.inspector", inspector), ("inspection.signature.projectManager", manager) })
         {
             var matches = controls.Where(control => control.SdtProperties?.GetFirstChild<SdtAlias>()?.Val?.Value == alias).ToList();

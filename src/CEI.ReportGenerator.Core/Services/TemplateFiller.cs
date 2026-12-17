@@ -81,7 +81,9 @@ public static class TemplateFiller
             {
                 var mainPart = document.MainDocumentPart
                     ?? throw new GenerationException(GenerationStage.CopyTemplate, new[] { "The template is not a valid Word document." });
-                var body = mainPart.Document.Body
+                var root = mainPart.Document
+                    ?? throw new GenerationException(GenerationStage.CopyTemplate, new[] { "The template has no main document root." });
+                var body = root.Body
                     ?? throw new GenerationException(GenerationStage.CopyTemplate, new[] { "The template has no document body." });
 
                 var values = BuildValueDictionary(project, report);
@@ -91,12 +93,12 @@ public static class TemplateFiller
                 FillPhotoSlots(mainPart, body, ResolvePhotos(project, report));
 
                 stage = GenerationStage.InsertSignatures;
-                ReplaceSignatures(mainPart, project);
+                ReplaceSignatures(mainPart, body, project);
 
                 RemoveInstructionText(body);
                 EnsureTrailingParagraph(body);
 
-                mainPart.Document.Save();
+                root.Save();
             }
 
             stage = GenerationStage.ValidateOutput;
@@ -147,7 +149,9 @@ public static class TemplateFiller
         using var document = WordprocessingDocument.Open(outputPath, false);
         var mainPart = document.MainDocumentPart
             ?? throw new GenerationException(GenerationStage.ValidateOutput, new[] { "The generated document has no main part." });
-        var body = mainPart.Document.Body
+        var root = mainPart.Document
+            ?? throw new GenerationException(GenerationStage.ValidateOutput, new[] { "The generated document has no main document root." });
+        var body = root.Body
             ?? throw new GenerationException(GenerationStage.ValidateOutput, new[] { "The generated document has no body." });
 
         var leftover = body.Descendants<Text>()
@@ -835,9 +839,8 @@ public static class TemplateFiller
         return new Drawing(inline);
     }
 
-    private static void ReplaceSignatures(MainDocumentPart mainPart, Project project)
+    private static void ReplaceSignatures(MainDocumentPart mainPart, Body body, Project project)
     {
-        var body = mainPart.Document.Body!;
         foreach (var (tag, role) in SignatureAreas)
         {
             var block = body.Descendants<SdtElement>()
@@ -998,7 +1001,11 @@ public static class TemplateFiller
     {
         using var document = WordprocessingDocument.Open(path, false);
         var validator = new OpenXmlValidator();
-        return validator.Validate(document.MainDocumentPart!.Document)
+        var mainPart = document.MainDocumentPart
+            ?? throw new GenerationException(GenerationStage.ValidateOutput, new[] { $"Cannot validate {Path.GetFileName(path)}: missing main document part." });
+        var root = mainPart.Document
+            ?? throw new GenerationException(GenerationStage.ValidateOutput, new[] { $"Cannot validate {Path.GetFileName(path)}: missing main document root." });
+        return validator.Validate(root)
             .Select(e => NormalizePath(e.Path?.XPath) + ": " + e.Description)
             .Distinct()
             .ToList();
