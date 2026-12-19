@@ -2,8 +2,6 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <RootNamespace>CEI.ReportImporter.Core</RootNamespace>
     <AssemblyName>CEI.ReportImporter.Core</AssemblyName>
   </PropertyGroup>
