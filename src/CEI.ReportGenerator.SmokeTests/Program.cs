@@ -1617,6 +1617,8 @@ try
     var sanitizedFileNameInfo = ProjectLayout.BuildFinalReportFileNameInfo(sanitizedNamingProject, MakeReport(sanitizedNamingProject, 12, 1, "Sunny", photoFiles));
     Assert(sanitizedFileNameInfo.FileName == "2026-08-05 CMF_ Structural_Repairs_ SPIN Report #12.docx", "final file name still sanitizes invalid file-name characters");
 
+    FilenameCultureChecks.Run();
+
     Console.WriteLine("\n== Report deletion is atomic and removes only the selected report data ==");
     var deleteProject = ProjectStore.Create(
         Path.Combine(workspace, "delete_project"), "Delete Project", "89", "Owner", "CM", "GC",

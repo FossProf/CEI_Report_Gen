@@ -1,5 +1,6 @@
 using CEI.ReportGenerator.Core.Models;
 using CEI.ReportGenerator.Core.Services;
+using System.Globalization;
 
 namespace CEI.ReportGenerator.Core;
 
@@ -70,7 +71,9 @@ public static class ProjectLayout
 
     public static FinalReportFileNameInfo BuildFinalReportFileNameInfo(Project project, InspectionReport report)
     {
-        var datePart = report.Date == default ? DateTime.Today.ToString("yyyy-MM-dd") : report.Date.ToString("yyyy-MM-dd");
+        var datePart = report.Date == default
+            ? DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : report.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var projectNamePart = SanitizeFileNameSegment(project.Name, "Project");
         var reportNumberPart = report.Number.ToString();
         var reportLabel = HasTrailingSpinWord(projectNamePart)
