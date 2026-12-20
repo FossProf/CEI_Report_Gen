@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -23,7 +24,7 @@ public sealed class OpenMeteoProjectTemperatureService(
         ProjectCoordinates coordinates,
         CancellationToken cancellationToken)
     {
-        var cacheKey = $"current|{coordinates.Latitude:F4}|{coordinates.Longitude:F4}|{coordinates.TimeZoneId}";
+        var cacheKey = $"current|{FormatCacheCoordinate(coordinates.Latitude)}|{FormatCacheCoordinate(coordinates.Longitude)}|{coordinates.TimeZoneId}";
         if (_currentCache.TryGetValue(cacheKey, out var cached)
             && _timeProvider.GetUtcNow() - cached.CachedUtc < CurrentTemperatureCacheTtl)
         {
@@ -35,7 +36,7 @@ public sealed class OpenMeteoProjectTemperatureService(
         try
         {
             var url =
-                $"https://api.open-meteo.com/v1/forecast?latitude={coordinates.Latitude}&longitude={coordinates.Longitude}&current=temperature_2m&temperature_unit=fahrenheit&timezone={Uri.EscapeDataString(coordinates.TimeZoneId)}";
+                $"https://api.open-meteo.com/v1/forecast?latitude={coordinates.Latitude.ToString(CultureInfo.InvariantCulture)}&longitude={coordinates.Longitude.ToString(CultureInfo.InvariantCulture)}&current=temperature_2m&temperature_unit=fahrenheit&timezone={Uri.EscapeDataString(coordinates.TimeZoneId)}";
             using var response = await httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
@@ -72,7 +73,7 @@ public sealed class OpenMeteoProjectTemperatureService(
         CancellationToken cancellationToken)
     {
         var cacheKey =
-            $"historical|{coordinates.Latitude:F4}|{coordinates.Longitude:F4}|{coordinates.TimeZoneId}|{date:yyyy-MM-dd}|{startHour}|{endHour}";
+            $"historical|{FormatCacheCoordinate(coordinates.Latitude)}|{FormatCacheCoordinate(coordinates.Longitude)}|{coordinates.TimeZoneId}|{date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}|{startHour}|{endHour}";
         if (_historicalCache.TryGetValue(cacheKey, out var cached))
         {
             return cached;
@@ -80,9 +81,9 @@ public sealed class OpenMeteoProjectTemperatureService(
 
         try
         {
-            var isoDate = date.ToString("yyyy-MM-dd");
+            var isoDate = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             var url =
-                $"https://archive-api.open-meteo.com/v1/archive?latitude={coordinates.Latitude}&longitude={coordinates.Longitude}&start_date={isoDate}&end_date={isoDate}&hourly=temperature_2m&temperature_unit=fahrenheit&timezone={Uri.EscapeDataString(coordinates.TimeZoneId)}";
+                $"https://archive-api.open-meteo.com/v1/archive?latitude={coordinates.Latitude.ToString(CultureInfo.InvariantCulture)}&longitude={coordinates.Longitude.ToString(CultureInfo.InvariantCulture)}&start_date={isoDate}&end_date={isoDate}&hourly=temperature_2m&temperature_unit=fahrenheit&timezone={Uri.EscapeDataString(coordinates.TimeZoneId)}";
             using var response = await httpClient.GetAsync(url, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
@@ -98,9 +99,20 @@ public sealed class OpenMeteoProjectTemperatureService(
 
             var values = payload.Hourly.Time
                 .Zip(payload.Hourly.Temperature2m, (timeText, temperature) => new { timeText, temperature })
-                .Where(entry => DateTime.TryParse(entry.timeText, out _))
-                .Select(entry => new { Time = DateTime.Parse(entry.timeText), entry.temperature })
-                .Where(entry => entry.Time.Hour >= startHour && entry.Time.Hour <= endHour)
+                .Select(entry => new
+                {
+                    Parsed = DateTime.TryParseExact(
+                        entry.timeText,
+                        ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"],
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var time)
+                        ? time
+                        : (DateTime?)null,
+                    entry.temperature
+                })
+                .Where(entry => entry.Parsed.HasValue)
+                .Where(entry => entry.Parsed!.Value.Hour >= startHour && entry.Parsed.Value.Hour <= endHour)
                 .Select(entry => entry.temperature)
                 .ToList();
 
@@ -154,4 +166,7 @@ public sealed class OpenMeteoProjectTemperatureService(
     private sealed record CachedCurrentTemperatureResult(
         TemperatureLookupResult Result,
         DateTimeOffset CachedUtc);
+
+    private static string FormatCacheCoordinate(double coordinate)
+        => coordinate.ToString("F4", CultureInfo.InvariantCulture);
 }

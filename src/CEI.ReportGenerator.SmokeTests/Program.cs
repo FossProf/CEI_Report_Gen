@@ -548,6 +548,8 @@ try
     Assert(locationBResult.RoundedTemperatureFahrenheit == 85, "current cache remains isolated for location B");
     Assert(isolatedLocationHandler.CallCount == 2, "different project locations do not reuse one another's current cache entries");
 
+    await OpenMeteoCultureChecks.RunAsync();
+
     Console.WriteLine("\n== Project readiness and dashboard ==");
     var readinessTemplatePath = Path.Combine(root, "templates", "CEI_Base_Template_Refined.docx");
     var readinessPhotoDir = Path.Combine(workspace, "readiness_photos");
