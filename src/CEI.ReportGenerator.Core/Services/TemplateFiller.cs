@@ -342,12 +342,14 @@ public static class TemplateFiller
     {
         if (value is DateTime date)
         {
+            var reportCulture = CultureInfo.GetCultureInfo("en-US");
+
             if (string.IsNullOrEmpty(format))
             {
-                return date.ToString("MMMM d, yyyy");
+                return date.ToString("MMMM d, yyyy", reportCulture);
             }
 
-            return date.ToString(NormalizeDateFormat(format));
+            return date.ToString(NormalizeDateFormat(format), reportCulture);
         }
 
         if (string.IsNullOrEmpty(format))
