@@ -40,8 +40,9 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-DependencySecurity.ps1
 
-      - name: Restore
-        run: dotnet restore CEI_Report_Gen.sln
+      - name: Restore locked dependencies
+        shell: pwsh
+        run: ./scripts/Restore-LockedDependencies.ps1 -Mode normal -Target all
 
       - name: Build solution (Debug)
         run: dotnet build CEI_Report_Gen.sln --configuration Debug --no-restore -p:TreatWarningsAsErrors=true

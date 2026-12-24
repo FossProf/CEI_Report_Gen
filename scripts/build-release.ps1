@@ -13,6 +13,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'ReleaseCommon.ps1')
+. (Join-Path $PSScriptRoot 'DependencyLockCommon.ps1')
 
 $stage = 'PRE-FLIGHT'
 $testsPassed = $false
@@ -29,6 +30,7 @@ $appProject = Join-Path $repoRoot 'src\CEI.ReportGenerator.App\CEI.ReportGenerat
 $smokeTestDll = Join-Path $repoRoot "src\CEI.ReportGenerator.SmokeTests\bin\$Configuration\net10.0-windows\CEI.ReportGenerator.SmokeTests.dll"
 
 try {
+    Assert-DependencyLockInventory -RepositoryRoot $repoRoot -Mode 'win-x64' | Out-Null
     $metadata = Get-AppReleaseMetadata -RepositoryRoot $repoRoot
     $git = Get-GitReleaseMetadata -RepositoryRoot $repoRoot
 
@@ -63,7 +65,7 @@ try {
     $stage = 'RESTORE'
     Write-Host ''
     Write-Host 'Restoring solution...'
-    Invoke-NativeCommand -Stage $stage -FilePath 'dotnet' -Arguments @('restore', $solution, '--runtime', 'win-x64') -WorkingDirectory $repoRoot
+    Invoke-NativeCommand -Stage $stage -FilePath 'pwsh' -Arguments @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'Restore-LockedDependencies.ps1'), '-Mode', 'win-x64', '-Target', 'solution') -WorkingDirectory $repoRoot
 
     $stage = 'BUILD'
     Write-Host ''

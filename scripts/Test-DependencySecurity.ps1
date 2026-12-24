@@ -1,6 +1,10 @@
 # Audit both restore graphs. Finish with normal assets for Build and the release clean step.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot 'DependencyLockCommon.ps1')
+
+$repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$beforeHashes = Get-DependencyLockHashes -RepositoryRoot $repoRoot
 
 function Assert-AuditCounts([string]$Path, [int]$Expected) {
     $json = Get-Content -LiteralPath $Path -Raw
@@ -20,6 +24,8 @@ function Invoke-AuditRestore([string]$Target, [string]$Graph, [int]$Expected) {
     $options = @(
         'msbuild', $Target, '-target:Restore', '-verbosity:quiet',
         '-property:RestoreForce=true', '-property:RestoreNoCache=true',
+        '-property:RestorePackagesWithLockFile=true', '-property:RestoreLockedMode=true',
+        "-property:NuGetLockFilePath=$(Get-DependencyLockName -Mode $Graph)",
         '-property:NuGetAudit=true', '-property:NuGetAuditMode=all', '-property:NuGetAuditLevel=low',
         '-warnAsError:NU1900,NU1903,NU1904,NU1905'
     )
@@ -31,6 +37,8 @@ function Invoke-AuditRestore([string]$Target, [string]$Graph, [int]$Expected) {
         $options += '-getProperty:RestoreProjectCount,RestoreSkippedCount,RestoreProjectsAuditedCount'
         $options += "-getResultOutputFile:$result"
     }
+    $nativeFailure = $null
+    $postflightFailure = $null
     try {
         # Do not echo raw source URLs, credentials or machine configuration from restore errors.
         $output = & dotnet @options 2>&1
@@ -42,12 +50,19 @@ function Invoke-AuditRestore([string]$Target, [string]$Graph, [int]$Expected) {
                 Write-Host "$Target $code $advisory"
             }
         }
-        if ($status -ne 0) { throw "NuGet audit restore failed for $Target ($Graph, exit $status)." }
+        if ($status -ne 0) { $nativeFailure = "NuGet audit restore failed for $Target ($Graph, exit $status)." }
         if ($Expected) { Assert-AuditCounts $result $Expected }
     }
+    catch { if (-not $nativeFailure) { $nativeFailure = $_.Exception.Message } }
     finally {
         if ($Expected) { Remove-Item -LiteralPath $result -Force }
+        try { Assert-DependencyLockPostflight -RepositoryRoot $repoRoot -BeforeHashes $beforeHashes }
+        catch { $postflightFailure = $_.Exception.Message }
     }
+    $failures = @()
+    if ($nativeFailure) { $failures += $nativeFailure }
+    if ($postflightFailure) { $failures += "Lock verification failed: $postflightFailure" }
+    if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
 }
 
 Push-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
