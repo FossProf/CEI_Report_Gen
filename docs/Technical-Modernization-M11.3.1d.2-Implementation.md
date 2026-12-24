@@ -70,7 +70,8 @@ The local Release solution build remains blocked by the product-owner-open
 SPINgen process holding normal Release output files. It was not forcibly
 terminated and no locked binary was overwritten. The required `UpdateTemplateTags`
 build was not executed, as instructed. Release smoke was therefore not claimed
-from a stale binary. Hosted verification must cover the published commit.
+from a stale binary. The push-triggered hosted Build completed successfully as
+run `51482183037`: https://github.com/FossProf/CEI_Report_Gen/actions/runs/51482183037.
 
 ## Interactive UAT procedure
 
