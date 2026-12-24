@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -29,10 +30,27 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closing += MainWindow_Closing;
         ResultsGrid.ItemsSource = _visibleResults;
         ReviewFilterComboBox.SelectedIndex = 0;
         DestinationProjectSummaryTextBlock.Text = "Choose an existing SPINgen project.";
         UpdateSelectionState();
+    }
+
+    private void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (!_isImporting)
+        {
+            return;
+        }
+
+        e.Cancel = true;
+        System.Windows.MessageBox.Show(
+            this,
+            "An import is currently in progress. Wait for the import to finish or use Cancel Import before closing this window.",
+            "Import In Progress",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
     }
 
     private void BrowseButton_Click(object sender, RoutedEventArgs e)
