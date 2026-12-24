@@ -114,6 +114,14 @@ public sealed class HistoricalDocumentParser : IHistoricalReportParser
             var dateExtraction = BuildDateExtraction(filenameInfo.Date, documentDate, documentDateValue);
             var projectNameExtraction = BuildProjectNameExtraction(documentProjectNameValue, filenameInfo.ProjectName);
 
+            foreach (var warning in dateExtraction.Warnings)
+            {
+                if (!warnings.Contains(warning, StringComparer.Ordinal))
+                {
+                    warnings.Add(warning);
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(weatherValue.Value))
             {
                 warnings.Add("Missing weather.");

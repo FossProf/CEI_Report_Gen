@@ -550,6 +550,7 @@ try
 
     await OpenMeteoCultureChecks.RunAsync();
     await IssuedReportDateCultureChecks.RunAsync(templatePath, workspace);
+    await HistoricalDateFallbackChecks.RunAsync(templatePath, workspace);
 
     Console.WriteLine("\n== Project readiness and dashboard ==");
     var readinessTemplatePath = Path.Combine(root, "templates", "CEI_Base_Template_Refined.docx");
