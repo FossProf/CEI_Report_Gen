@@ -9,6 +9,7 @@
 - Branch: `modernization/net10`
 - Starting commit: `f7961381403de504f7c872e0ab9d00fabae26f3e` (accepted M11.5.2a.1)
 - M11.5.2a.1 hosted Build: run `51666280474`, successful
+- M11.5.2b hosted Build: [run `51672679370`](https://github.com/FossProf/CEI_Report_Gen/actions/runs/51672679370), successful (`build-and-test`)
 - Repository baseline: six `net10.0-windows` projects, SDK 10.0.405, CPM, CA2213 enforcement, twelve committed lock files, 57 regression sections and 2,609 assertions
 - No package versions, project files, source, templates, publish profiles, installer configuration or permanent lock files were changed
 
@@ -32,6 +33,8 @@
 - Fresh integrated audit: passed all eight operations (four roots in each graph).
 - Coverage remained 4/4 for Generator SmokeTests, 3/3 for Importer App and 2/2 for UpdateTemplateTags; no skipped projects were reported.
 - `RestorePackagesWithLockFile=true`, `RestoreLockedMode=true` and the mode-specific `NuGetLockFilePath` are explicit. No force-evaluate option is used.
+
+The hosted Build completed successfully after publication. Its single `build-and-test` job covered the integrated dependency audit, locked restore, strict Debug and Release builds, Debug and Release smoke execution, and standalone utility build.
 
 ### Build and regression verification
 
