@@ -63,9 +63,9 @@ The disposable worktree and its generated files were removed.
 ## CI and artifact status
 
 No workflow or release trigger was changed. The prior accepted M11.3.1d hosted
-Build run remains the baseline: run `51465163717` on GitHub Actions. A new
-hosted Build was not triggered before this implementation record was written;
-publication review must verify the push-triggered run.
+Build run remains the baseline: run `51465163717` on GitHub Actions. The
+push-triggered Build for this commit completed successfully as run
+`51478375985`: https://github.com/FossProf/CEI_Report_Gen/actions/runs/51478375985.
 
 The 476-file release inventory remains unchanged. No production project data,
 installed application, installer, or release artifact was accessed or replaced.
