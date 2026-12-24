@@ -12,7 +12,7 @@ internal static class HistoricalDateFallbackChecks
 {
     private const string FallbackWarning = "Inspection date was inferred from the filename.";
     private static readonly string[] Cultures = ["en-US", "de-DE", "ar-SA"];
-    private static readonly string[] Inputs = ["<missing>", "", "   ", "Not a date", "2024-02-30", "2023-02-29", "2024-13-01", "2024/02/03"];
+    private static readonly string[] Inputs = ["<missing>", "", "   ", "Not a date", "2024-02-30", "2023-02-29", "2024-13-01", "03.02.2024"];
 
     public static Task RunAsync(string templatePath, string smokeWorkspace)
     {
@@ -50,6 +50,7 @@ internal static class HistoricalDateFallbackChecks
             }
         }
 
+        RunSlashDateControls(templatePath, media, root, ref documents);
         RunControls(templatePath, media, root, ref documents);
         VerifyPersistedImport(templatePath, media, root, ref documents);
         Console.WriteLine($"  Synthetic fallback documents: {documents}");
@@ -98,6 +99,76 @@ internal static class HistoricalDateFallbackChecks
         CompatibilityChecks.Assert(invalidUnrelated.ReportNumber == 42, "fallback controls preserve report number extraction");
     }
 
+    private static void RunSlashDateControls(string templatePath, IReadOnlyList<string> media, string root, ref int documents)
+    {
+        Console.WriteLine("  yyyy/MM/dd compatibility controls");
+        foreach (var cultureName in Cultures)
+        {
+            var previous = CultureInfo.CurrentCulture;
+            var previousUi = CultureInfo.CurrentUICulture;
+            try
+            {
+                var culture = CultureInfo.GetCultureInfo(cultureName);
+                CultureInfo.CurrentCulture = culture;
+                CultureInfo.CurrentUICulture = culture;
+                CompatibilityChecks.Assert(cultureName != "ar-SA" || culture.DateTimeFormat.Calendar is UmAlQuraCalendar,
+                    $"{cultureName}: slash-date controls use the characterized calendar");
+
+                foreach (var value in new[] { "2024/02/03", "2024/02/29", "2024/11/23", "2025/01/01" })
+                {
+                    var expected = DateTime.ParseExact(value, "yyyy/MM/dd", CultureInfo.InvariantCulture);
+                    var parsed = GenerateAndParse(templatePath, media, root, cultureName, value,
+                        $"{value.Replace('/', '-')} Synthetic Project SPIN Report #42.docx", ref documents);
+                    CompatibilityChecks.Assert(parsed.Success && parsed.Date == expected && parsed.ReportNumber == 42,
+                        $"{cultureName} valid {value} parses as the literal Gregorian date");
+                    CompatibilityChecks.Assert(!parsed.Warnings.Contains(FallbackWarning, StringComparer.Ordinal),
+                        $"{cultureName} valid {value} has no filename fallback warning");
+                }
+
+                var matching = GenerateAndParse(templatePath, media, root, cultureName, "2024/02/03",
+                    "2024-02-03 Synthetic Project SPIN Report #42.docx", ref documents);
+                CompatibilityChecks.Assert(matching.Date == new DateTime(2024, 2, 3) && matching.Status == HistoricalReportParseStatus.Parsed,
+                    $"{cultureName} valid slash date with matching filename preserves precedence");
+
+                var conflict = GenerateAndParse(templatePath, media, root, cultureName, "2024/02/03",
+                    "2024-02-04 Synthetic Project SPIN Report #42.docx", ref documents);
+                CompatibilityChecks.Assert(conflict.Date == new DateTime(2024, 2, 3) && conflict.Status == HistoricalReportParseStatus.ParsedWithWarnings,
+                    $"{cultureName} valid slash date with conflicting filename keeps document date");
+                CompatibilityChecks.Assert(conflict.FieldExtractions.InspectionDate.Warnings.Contains("Filename and document inspection dates do not match.", StringComparer.Ordinal),
+                    $"{cultureName} conflict retains field-level date warning wording");
+                CompatibilityChecks.Assert(conflict.Warnings.Any(warning => warning.StartsWith("Filename/document mismatch for inspection date:", StringComparison.Ordinal)),
+                    $"{cultureName} conflict retains top-level mismatch warning wording");
+                CompatibilityChecks.Assert(!conflict.Warnings.Contains(FallbackWarning, StringComparer.Ordinal),
+                    $"{cultureName} conflict has no filename fallback warning");
+
+                var noFilename = GenerateAndParse(templatePath, media, root, cultureName, "2024/02/03", "Legacy report #42.docx", ref documents);
+                CompatibilityChecks.Assert(noFilename.Date == new DateTime(2024, 2, 3) && noFilename.ReportNumber == 42,
+                    $"{cultureName} valid slash date without valid filename remains usable");
+                CompatibilityChecks.Assert(!noFilename.Warnings.Contains(FallbackWarning, StringComparer.Ordinal),
+                    $"{cultureName} valid slash date without filename has no fallback warning");
+
+                foreach (var invalid in new[] { "2024/02/30", "2023/02/29", "2024/13/01" })
+                {
+                    var fallback = GenerateAndParse(templatePath, media, root, cultureName, invalid,
+                        "2024-02-03 Synthetic Project SPIN Report #42.docx", ref documents);
+                    AssertFallback(fallback, cultureName, invalid);
+                    var failed = GenerateAndParse(templatePath, media, root, cultureName, invalid, "Legacy report #42.docx", ref documents);
+                    CompatibilityChecks.Assert(failed.Status == HistoricalReportParseStatus.Failed && failed.Date is null,
+                        $"{cultureName} invalid {invalid} without filename remains failed");
+                }
+
+                var absent = GenerateAndParse(templatePath, media, root, cultureName, "<absent>",
+                    "2024-02-03 Synthetic Project SPIN Report #42.docx", ref documents);
+                AssertFallback(absent, cultureName, "absent date field");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+                CultureInfo.CurrentUICulture = previousUi;
+            }
+        }
+    }
+
     private static void VerifyPersistedImport(string templatePath, IReadOnlyList<string> media, string root, ref int documents)
     {
         var parsed = GenerateAndParse(templatePath, media, root, "en-US", "Not a date", "2024-02-03 Synthetic Project SPIN Report #42.docx", ref documents, "Sunny", true, out var project, out var output);
@@ -110,7 +181,7 @@ internal static class HistoricalDateFallbackChecks
         var storedReport = ReportStore.LoadReport(project!, 42);
         CompatibilityChecks.Assert(storedReport?.Number == 42 && storedReport.Date == new DateTime(2024, 2, 3), "persisted report number and Gregorian date are correct");
         CompatibilityChecks.Assert(metadata?.SourceFileName == Path.GetFileName(output), "persisted source filename is retained");
-        CompatibilityChecks.Assert(!string.IsNullOrWhiteSpace(metadata?.SourceSha256), "persisted source SHA-256 is present");
+        CompatibilityChecks.Assert(metadata?.SourceSha256 == beforeHash.ToLowerInvariant(), "persisted source SHA-256 matches independently calculated source hash");
         CompatibilityChecks.Assert(storedWarnings.Count(warning => warning == FallbackWarning) == 1, "persisted import metadata contains one fallback warning");
         CompatibilityChecks.Assert(CompatibilityChecks.FileHash(output) == beforeHash, "source document bytes remain unchanged after import");
     }
@@ -180,7 +251,14 @@ internal static class HistoricalDateFallbackChecks
         var valueCell = labelCell.ElementsAfter().OfType<TableCell>().First();
         var paragraph = valueCell.Descendants<Paragraph>().First();
         foreach (var run in paragraph.Elements<Run>().ToList()) run.Remove();
-        if (value != "<missing>") paragraph.AppendChild(new Run(new Text(value)));
+        if (value == "<absent>")
+        {
+            valueCell.Remove();
+        }
+        else if (value != "<missing>")
+        {
+            paragraph.AppendChild(new Run(new Text(value)));
+        }
         document.MainDocumentPart.Document.Save();
     }
 }

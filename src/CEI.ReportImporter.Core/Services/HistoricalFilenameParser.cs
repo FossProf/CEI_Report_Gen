@@ -65,7 +65,7 @@ public static class HistoricalFilenameParser
     internal static bool TryParseDate(string value, out DateTime date)
         => DateTime.TryParseExact(
             value,
-            new[] { "yyyy-MM-dd", "M/d/yyyy", "MM/dd/yyyy", "MMMM d, yyyy", "MMM d, yyyy" },
+            new[] { "yyyy-MM-dd", "yyyy/MM/dd", "M/d/yyyy", "MM/dd/yyyy", "MMMM d, yyyy", "MMM d, yyyy" },
             System.Globalization.CultureInfo.InvariantCulture,
             System.Globalization.DateTimeStyles.AssumeLocal,
             out date);

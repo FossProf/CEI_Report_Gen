@@ -152,16 +152,8 @@ internal static class IssuedReportDateCultureChecks
                         ? "C-accepted-with-incorrect-date"
                         : "D-correct-date";
             Console.WriteLine($"  parser {cultureName} {(format ?? "default")}: {parserClassification}; status={parsed.StatusText}; date={parsed.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "<null>"}; report={parsed.ReportNumber?.ToString(CultureInfo.InvariantCulture) ?? "<null>"}; diagnostics={string.Join(" | ", parsed.Warnings)}");
-            if (string.Equals(format, "yyyy/mm/dd", StringComparison.Ordinal))
-            {
-                CompatibilityChecks.Assert(parserClassification is "A-rejected" or "B-accepted-without-date" or "C-accepted-with-incorrect-date",
-                    $"{cultureName} yyyy/mm/dd remains an explicitly characterized unsupported historical date-format limitation");
-            }
-            else
-            {
-                CompatibilityChecks.Assert(parsed.Success && parsed.Date == date.Date && parsed.ReportNumber == 42,
-                    $"{cultureName} {(format ?? "default")} generated document remains historically parseable");
-            }
+            CompatibilityChecks.Assert(parsed.Success && parsed.Date == date.Date && parsed.ReportNumber == 42,
+                $"{cultureName} {(format ?? "default")} generated document remains historically parseable");
             documentCount++;
         }
         finally
