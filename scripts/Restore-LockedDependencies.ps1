@@ -24,7 +24,6 @@ $allExpectedLocks = @($projects | ForEach-Object {
     [IO.Path]::GetFullPath((Join-Path $repoRoot "$_\packages.lock.json"))
     [IO.Path]::GetFullPath((Join-Path $repoRoot "$_\packages.win-x64.lock.json"))
 })
-$expectedLocks = @($projects | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $repoRoot "$_\$lockName")) })
 $expectedSet = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($path in $allExpectedLocks) { [void]$expectedSet.Add($path) }
 
@@ -67,28 +66,37 @@ try {
     if ($Target -in @('solution', 'all')) { $restoreTargets += 'CEI_Report_Gen.sln' }
     if ($Target -in @('utility', 'all')) { $restoreTargets += 'tools/UpdateTemplateTags/UpdateTemplateTags.csproj' }
 
-    $nativeExit = 0
-    foreach ($restoreTarget in $restoreTargets) {
-        $arguments = @(
-            'restore', $restoreTarget,
-            '-p:RestorePackagesWithLockFile=true',
-            '-p:RestoreLockedMode=true',
-            "-p:NuGetLockFilePath=$lockName",
-            '-v:minimal'
-        )
-        if ($Mode -eq 'win-x64') { $arguments += @('-r', 'win-x64') }
+    $nativeExit = $null
+    $nativeFailure = $null
+    try {
+        foreach ($restoreTarget in $restoreTargets) {
+            $arguments = @(
+                'restore', $restoreTarget,
+                '-p:RestorePackagesWithLockFile=true',
+                '-p:RestoreLockedMode=true',
+                "-p:NuGetLockFilePath=$lockName",
+                '-v:minimal'
+            )
+            if ($Mode -eq 'win-x64') { $arguments += @('-r', 'win-x64') }
 
-        Write-Host ("dotnet " + ($arguments -join ' '))
-        $nativeOutput = & dotnet @arguments 2>&1
-        $nativeExit = $LASTEXITCODE
-        $nativeOutput | ForEach-Object { Write-Host $_ }
-        if ($nativeExit -ne 0) { break }
+            Write-Host ("dotnet " + ($arguments -join ' '))
+            $nativeOutput = & dotnet @arguments 2>&1
+            $nativeExit = $LASTEXITCODE
+            $nativeOutput | ForEach-Object { Write-Host $_ }
+            if ($nativeExit -ne 0) {
+                $nativeFailure = "Native locked restore failed with exit code $nativeExit."
+                break
+            }
+        }
+    }
+    catch {
+        $nativeFailure = "Native locked restore invocation or output processing failed: $($_.Exception.Message)"
     }
 
     $postflightError = $null
     try {
         Assert-LockInventory -AfterRestore
-        foreach ($path in $expectedLocks) {
+        foreach ($path in $allExpectedLocks) {
             $afterHash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
             if ($afterHash -ne $beforeHashes[$path]) {
                 throw "Lock file was modified during restore: $(Get-RelativePath $path)"
@@ -99,8 +107,10 @@ try {
         $postflightError = $_
     }
 
-    if ($postflightError) { throw $postflightError }
-    if ($nativeExit -ne 0) { throw "Native locked restore failed with exit code $nativeExit." }
+    $failures = @()
+    if ($nativeFailure) { $failures += $nativeFailure }
+    if ($postflightError) { $failures += "Postflight lock verification failed: $postflightError" }
+    if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
     Write-Host "Locked restore and lock immutability verification passed ($Mode, $Target)."
 }
 finally {
