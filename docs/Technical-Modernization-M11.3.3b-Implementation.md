@@ -44,7 +44,7 @@ Three baseline and three CA2213-only Rebuild timings for `CEI.ReportGenerator.Co
 
 The existing 476-file release inventory was rechecked: `artifact_files=476`, `artifact_mismatches=0`. No release artifact was modified. The dependency-audit script was invoked, but its restore was blocked by the sandbox’s denied access to `C:\Users\AnthonyWintergerst\AppData\Local\Microsoft SDKs` (MSB4184); this is an environment limitation, not a package or source change. The prior accepted M11.3.3a dependency result remains unchanged.
 
-The accepted hosted M11.3.3a Build was run `51510344395` and completed successfully: https://github.com/FossProf/CEI_Report_Gen/actions/runs/51510344395. A new push-triggered Build is required after publication of this change and will be reported with the final commit.
+The accepted hosted M11.3.3a Build was run `51510344395` and completed successfully: https://github.com/FossProf/CEI_Report_Gen/actions/runs/51510344395. The M11.3.3b push-triggered Build was run `51513543111` and completed successfully for commit `6198444da300089a3b59e15d96927657aef04d8d`: https://github.com/FossProf/CEI_Report_Gen/actions/runs/51513543111.
 
 ## Rollback
 
