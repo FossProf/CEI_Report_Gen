@@ -18,6 +18,7 @@ internal static class ImageNormalizationChecks
         {
             var source = Path.Combine(root, $"orientation-{orientation}.jpg");
             var original = CreateFixture(source, orientation);
+            Assert(ContainsOrientationTag(original, orientation), $"EXIF fixture {orientation} independently contains tag 0x0112");
             Assert(ImageInfo.GetExifOrientation(source) == orientation, $"EXIF fixture {orientation} contains the intended orientation");
 
             var normalized = ImageNormalizer.GetNormalizedBytes(source);
@@ -32,6 +33,11 @@ internal static class ImageNormalizationChecks
                 $"orientation {orientation} has expected dimensions {expectedWidth}x{expectedHeight}");
             Assert(ImageInfo.GetExifOrientation(normalizedPath) == 1,
                 $"orientation {orientation} is neutralized after normalization");
+            if (orientation >= 2)
+            {
+                Assert(!ContainsAnyOrientationTag(normalized),
+                    $"orientation {orientation} transformed output has no EXIF orientation tag");
+            }
             VerifyQuadrants(image, Expected[orientation - 1], orientation);
             var second = ImageNormalizer.GetNormalizedBytes(normalizedPath);
             Assert(second.SequenceEqual(normalized), $"orientation {orientation} is stable on repeated normalization");
@@ -42,6 +48,33 @@ internal static class ImageNormalizationChecks
         var invalidBytes = new byte[] { 1, 2, 3, 4, 5 };
         File.WriteAllBytes(invalid, invalidBytes);
         Assert(ImageNormalizer.GetNormalizedBytes(invalid).SequenceEqual(invalidBytes), "non-image input falls back to unchanged bytes");
+
+        var png = Path.Combine(root, "identity.png");
+        using (var image = new Bitmap(8, 6)) { image.Save(png, ImageFormat.Png); }
+        var pngBytes = File.ReadAllBytes(png);
+        Assert(ImageNormalizer.GetNormalizedBytes(png).SequenceEqual(pngBytes), "PNG without orientation metadata preserves original bytes");
+
+        var unsupported = Path.Combine(root, "unsupported-orientation.jpg");
+        var unsupportedBytes = CreateFixture(unsupported, 1);
+        var tagOffset = FindOrientationValueOffset(unsupportedBytes);
+        unsupportedBytes[tagOffset] = 9; File.WriteAllBytes(unsupported, unsupportedBytes);
+        Assert(ImageInfo.GetExifOrientation(unsupported) == 1, "unsupported EXIF orientation falls back to neutral orientation");
+        Assert(ImageNormalizer.GetNormalizedBytes(unsupported).SequenceEqual(unsupportedBytes), "unsupported EXIF orientation preserves original bytes");
+
+        var malformed = Path.Combine(root, "malformed-exif.jpg");
+        var malformedBytes = CreateFixture(malformed, 1);
+        malformedBytes[FindOrientationValueOffset(malformedBytes) - 7] = 0;
+        File.WriteAllBytes(malformed, malformedBytes);
+        Assert(ImageInfo.GetExifOrientation(malformed) == 1, "malformed EXIF orientation is rejected by the parser");
+        Assert(ImageNormalizer.GetNormalizedBytes(malformed).SequenceEqual(malformedBytes), "malformed EXIF input preserves original bytes");
+
+        var undecodable = Path.Combine(root, "undecodable-oriented.jpg");
+        var oriented = CreateFixture(undecodable, 6);
+        var sos = Array.IndexOf(oriented, (byte)0xDA);
+        var truncated = oriented[..Math.Min(oriented.Length, sos < 0 ? oriented.Length : sos + 2)];
+        File.WriteAllBytes(undecodable, truncated);
+        Assert(ImageInfo.GetExifOrientation(undecodable) == 6, "undecodable JPEG still exposes its EXIF orientation");
+        Assert(ImageNormalizer.GetNormalizedBytes(undecodable).SequenceEqual(truncated), "decoder failure falls back to unchanged oriented bytes");
     }
 
     private static byte[] CreateFixture(string path, int orientation)
@@ -76,7 +109,7 @@ internal static class ImageNormalizationChecks
         var payload = new byte[32];
         payload[0] = (byte)'E'; payload[1] = (byte)'x'; payload[2] = (byte)'i'; payload[3] = (byte)'f';
         payload[6] = (byte)'I'; payload[7] = (byte)'I'; payload[8] = 42; payload[10] = 8;
-        payload[14] = 1; payload[16] = 0x12; payload[18] = 3; payload[20] = 1;
+        payload[14] = 1; payload[16] = 0x12; payload[17] = 0x01; payload[18] = 3; payload[20] = 1;
         payload[24] = (byte)orientation;
         var segment = new byte[payload.Length + 4];
         segment[0] = 0xFF; segment[1] = 0xE1;
@@ -88,9 +121,13 @@ internal static class ImageNormalizationChecks
 
     private static void VerifyQuadrants(Bitmap image, int[] expected, int orientation)
     {
-        var points = image.Width == 48
-            ? new[] { (12, 6), (36, 6), (12, 18), (36, 18) }
-            : new[] { (6, 12), (6, 36), (18, 12), (18, 36) };
+        var points = new[]
+        {
+            (image.Width / 4, image.Height / 4),
+            (3 * image.Width / 4, image.Height / 4),
+            (image.Width / 4, 3 * image.Height / 4),
+            (3 * image.Width / 4, 3 * image.Height / 4)
+        };
         for (var i = 0; i < points.Length; i++)
         {
             var actual = image.GetPixel(points[i].Item1, points[i].Item2);
@@ -101,6 +138,43 @@ internal static class ImageNormalizationChecks
 
     private static int ColorDistance(Color actual, Color expected)
         => Math.Abs(actual.R - expected.R) + Math.Abs(actual.G - expected.G) + Math.Abs(actual.B - expected.B);
+
+    private static bool ContainsOrientationTag(byte[] jpeg, int orientation)
+    {
+        for (var i = 0; i + 27 < jpeg.Length; i++)
+        {
+            if (jpeg[i] == (byte)'E' && jpeg[i + 1] == (byte)'x' && jpeg[i + 2] == (byte)'i' && jpeg[i + 3] == (byte)'f'
+                && jpeg[i + 8] == 0x12 && jpeg[i + 9] == 0x01 && jpeg[i + 10] == 3 && jpeg[i + 12] == 1 && jpeg[i + 16] == orientation)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool ContainsAnyOrientationTag(byte[] jpeg)
+    {
+        for (var i = 0; i + 12 < jpeg.Length; i++)
+        {
+            if (jpeg[i] == 0x12 && jpeg[i + 1] == 0x01 && jpeg[i + 2] == 3 && jpeg[i + 4] == 1)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int FindOrientationValueOffset(byte[] jpeg)
+    {
+        for (var i = 0; i + 16 < jpeg.Length; i++)
+        {
+            if (jpeg[i] == 0x12 && jpeg[i + 1] == 0x01 && jpeg[i + 2] == 3 && jpeg[i + 4] == 1)
+            {
+                return i + 8;
+            }
+        }
+        throw new InvalidDataException("Synthetic EXIF orientation tag was not found.");
+    }
 
     private static void Assert(bool condition, string message)
         => CompatibilityChecks.Assert(condition, message);

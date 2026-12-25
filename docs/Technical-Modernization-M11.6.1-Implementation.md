@@ -4,6 +4,8 @@
 
 **PARTIAL.** Permanent smoke-test coverage was added, but native compilation and hosted acceptance remain pending because the managed environment reproduces the documented Windows SDK `MSB4184` access restriction.
 
+M11.6.1a corrects the fixture defects identified by hosted Build 112: the EXIF orientation tag now writes both bytes of `0x0112`, portrait samples are row-major and dimension-derived, independent metadata checks verify the tag, and identity/fallback fixtures cover PNG, unsupported and malformed metadata, and undecodable oriented JPEG input.
+
 - Branch: `modernization/net10`
 - Starting commit: `4912e894739f77f73675f3f37b6cb022d6035a1b`
 - Prior ordinary hosted Build: run 111 was the current M11.5.3 build (native result recorded separately).
