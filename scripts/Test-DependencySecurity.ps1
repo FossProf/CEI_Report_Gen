@@ -38,6 +38,7 @@ function Invoke-AuditRestore([string]$Target, [string]$Graph, [int]$Expected) {
         $options += "-getResultOutputFile:$result"
     }
     $nativeFailure = $null
+    $cleanupFailure = $null
     $postflightFailure = $null
     try {
         # Do not echo raw source URLs, credentials or machine configuration from restore errors.
@@ -50,17 +51,24 @@ function Invoke-AuditRestore([string]$Target, [string]$Graph, [int]$Expected) {
                 Write-Host "$Target $code $advisory"
             }
         }
-        if ($status -ne 0) { $nativeFailure = "NuGet audit restore failed for $Target ($Graph, exit $status)." }
-        if ($Expected) { Assert-AuditCounts $result $Expected }
+        if ($status -ne 0) {
+            $nativeFailure = "NuGet audit restore failed for $Target ($Graph, exit $status)."
+        }
+        elseif ($Expected) {
+            Assert-AuditCounts $result $Expected
+        }
     }
     catch { if (-not $nativeFailure) { $nativeFailure = $_.Exception.Message } }
-    finally {
-        if ($Expected) { Remove-Item -LiteralPath $result -Force }
-        try { Assert-DependencyLockPostflight -RepositoryRoot $repoRoot -BeforeHashes $beforeHashes }
-        catch { $postflightFailure = $_.Exception.Message }
+    if ($Expected) {
+        try { Remove-Item -LiteralPath $result -Force }
+        catch { $cleanupFailure = "Audit-result cleanup failed: $($_.Exception.Message)" }
     }
+    try { Assert-DependencyLockPostflight -RepositoryRoot $repoRoot -BeforeHashes $beforeHashes }
+    catch { $postflightFailure = $_.Exception.Message }
+
     $failures = @()
     if ($nativeFailure) { $failures += $nativeFailure }
+    if ($cleanupFailure) { $failures += $cleanupFailure }
     if ($postflightFailure) { $failures += "Lock verification failed: $postflightFailure" }
     if ($failures.Count -gt 0) { throw ($failures -join [Environment]::NewLine) }
 }

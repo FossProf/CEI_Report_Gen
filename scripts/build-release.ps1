@@ -19,6 +19,7 @@ $stage = 'PRE-FLIGHT'
 $testsPassed = $false
 $publishVerified = $false
 $installerVerified = $false
+$cleanupAuthorized = $false
 $repoRoot = Get-RepositoryRoot -ScriptRoot $PSScriptRoot
 $publishDir = Join-Path $repoRoot 'artifacts\publish\win-x64'
 $installerDir = Join-Path $repoRoot 'artifacts\installer'
@@ -55,6 +56,7 @@ try {
     Write-Host ''
 
     $stage = 'CLEAN'
+    $cleanupAuthorized = $true
     foreach ($path in @($publishDir, $installerDir, $installerStagingDir, $releaseDir, $generatedWxs)) {
         Remove-PathSafely -Path $path -RepositoryRoot $repoRoot
     }
@@ -215,7 +217,7 @@ catch {
     Write-Host ('FAILED: ' + $stage)
     Write-Host $_.Exception.Message
 
-    if (-not $KeepArtifacts) {
+    if ($cleanupAuthorized -and -not $KeepArtifacts) {
         foreach ($path in @($publishDir, $installerDir, $installerStagingDir, $releaseDir, $generatedWxs)) {
             try {
                 Remove-PathSafely -Path $path -RepositoryRoot $repoRoot
