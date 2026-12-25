@@ -14,7 +14,8 @@ param(
     [string]$ServerLog
 
     ,
-    [switch]$KeepTemporary
+    [switch]$KeepTemporary,
+    [switch]$EvaluatorSelfTest
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,6 +79,73 @@ function Get-VulnerabilityPage([string]$Name) {
     } | ConvertTo-Json -Depth 8 -Compress)
 }
 
+function Get-LockSnapshot([string]$Path) {
+    $files = @(git -C $Path ls-files -z -- '**/packages.lock.json' | ForEach-Object { $_ -split "`0" } | Where-Object { $_ })
+    $snapshot = [ordered]@{}
+    foreach ($relative in $files) {
+        $full = Join-Path $Path $relative
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { $snapshot[$relative] = $null; continue }
+        $snapshot[$relative] = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    return $snapshot
+}
+
+function Compare-LockSnapshot($Before, [string]$Path) {
+    $after = Get-LockSnapshot $Path
+    $missing = @($Before.Keys | Where-Object { -not $after.Contains($_) })
+    $unexpected = @($after.Keys | Where-Object { -not $Before.Contains($_) })
+    $changed = @($Before.Keys | Where-Object { $after.Contains($_) -and $after[$_] -ne $Before[$_] })
+    [ordered]@{ expected = $Before.Count; actual = $after.Count; missing = $missing; unexpected = $unexpected; changed = $changed; preserved = ($missing.Count -eq 0 -and $unexpected.Count -eq 0 -and $changed.Count -eq 0) }
+}
+
+function Get-ExpectedDiagnostic([string]$Name) {
+    switch ($Name) {
+        'low' { 'NU1901' }; 'moderate' { 'NU1902' }; 'high' { 'NU1903' }; 'critical' { 'NU1904' }
+        'retrieval-failure' { 'NU1900' }; 'incomplete' { 'NU1905' }
+    }
+}
+
+function Evaluate-Case($Result) {
+    if (-not $Result.PSObject.Properties['classification']) { $Result | Add-Member -NotePropertyName classification -NotePropertyValue $null }
+    $expected = Get-ExpectedDiagnostic $Result.case
+    $blocking = $Result.case -notin @('low','moderate')
+    $hasDiagnostic = @($Result.diagnostics) -contains $expected
+    $lockOk = [bool]$Result.lockPreservation.preserved
+    $coverageOk = if ($blocking) { $true } else { [bool]$Result.coverage.complete }
+    $failFastOk = if ($blocking) { [bool]$Result.failFast.observed } else { $true }
+    $resultOutput = if ($Result.PSObject.Properties['output']) { [string]$Result.output } else { '' }
+    $environmentBlocked = ($resultOutput -match 'MSB4184|Access to the path|PlatformNotSupportedException|did not become ready|timed out')
+    if ($environmentBlocked) { $Result.classification = 'BLOCKED' }
+    elseif ($hasDiagnostic -and $lockOk -and $coverageOk -and $failFastOk -and (($blocking -and $Result.integratedExitCode -ne 0) -or (-not $blocking -and $Result.integratedExitCode -eq 0))) { $Result.classification = 'PASS' }
+    else { $Result.classification = 'FAIL' }
+    return $Result
+}
+
+function Invoke-EvaluatorSelfTest {
+    $tests = @(
+        @{ name='high-success'; case='high'; code=0; diagnostics=@('NU1903'); lock=$true; coverage=$true; failfast=$true; expected='FAIL' },
+        @{ name='low-failure'; case='low'; code=1; diagnostics=@('NU1901'); lock=$true; coverage=$true; failfast=$true; expected='FAIL' },
+        @{ name='blocking-no-diagnostic'; case='critical'; code=1; diagnostics=@(); lock=$true; coverage=$true; failfast=$true; expected='FAIL' },
+        @{ name='environment-block'; case='low'; code=1; diagnostics=@(); lock=$true; coverage=$true; failfast=$true; output='MSB4184'; expected='BLOCKED' },
+        @{ name='missing-lock'; case='low'; code=0; diagnostics=@('NU1901'); lock=$false; coverage=$true; failfast=$true; expected='FAIL' },
+        @{ name='changed-lock'; case='low'; code=0; diagnostics=@('NU1901'); lock=$false; coverage=$true; failfast=$true; expected='FAIL' },
+        @{ name='unexpected-lock'; case='low'; code=0; diagnostics=@('NU1901'); lock=$false; coverage=$true; failfast=$true; expected='FAIL' },
+        @{ name='incomplete-coverage'; case='low'; code=0; diagnostics=@('NU1901'); lock=$true; coverage=$false; failfast=$true; expected='FAIL' },
+        @{ name='continued-after-block'; case='high'; code=1; diagnostics=@('NU1903'); lock=$true; coverage=$true; failfast=$false; expected='FAIL' },
+        @{ name='timeout'; case='high'; code=$null; diagnostics=@(); lock=$true; coverage=$true; failfast=$true; output='timed out'; expected='BLOCKED' },
+        @{ name='valid-low'; case='low'; code=0; diagnostics=@('NU1901'); lock=$true; coverage=$true; failfast=$true; expected='PASS' },
+        @{ name='valid-high'; case='high'; code=1; diagnostics=@('NU1903'); lock=$true; coverage=$true; failfast=$true; expected='PASS' }
+    )
+    $results = foreach ($test in $tests) {
+        $testOutput = if ($test.ContainsKey('output')) { $test.output } else { '' }
+        $r = [pscustomobject]@{ case=$test.case; diagnostics=$test.diagnostics; integratedExitCode=$test.code; output=$testOutput; lockPreservation=[pscustomobject]@{ preserved=$test.lock }; coverage=[pscustomobject]@{ complete=$test.coverage }; failFast=[pscustomobject]@{ observed=$test.failfast } }
+        $actual = (Evaluate-Case $r).classification
+        [pscustomobject]@{ name=$test.name; expected=$test.expected; actual=$actual; passed=($actual -eq $test.expected) }
+    }
+    $results | ConvertTo-Json -Depth 5
+    if (@($results | Where-Object { -not $_.passed }).Count -gt 0) { exit 1 }
+}
+
 function Start-FixtureServer {
     param(
         [Parameter(Mandatory = $true)][int]$Port,
@@ -107,7 +175,12 @@ function Invoke-AuditCase {
     $port = Get-FreeLoopbackPort
     New-Item -ItemType Directory -Force -Path $caseRoot | Out-Null
 
-    git clone --quiet --no-local $RepositoryRoot $checkout
+    & git clone --quiet --no-local $RepositoryRoot $checkout
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path (Join-Path $checkout '.git'))) { throw "git clone failed for case $Name (exit $LASTEXITCODE)." }
+    $sourceCommit = (git -C $RepositoryRoot rev-parse HEAD).Trim()
+    $clonedCommit = (git -C $checkout rev-parse HEAD).Trim()
+    if ($sourceCommit -ne $clonedCommit) { throw "Clone revision mismatch for case $Name." }
+    $lockBefore = Get-LockSnapshot $checkout
     New-Item -ItemType Directory -Force -Path $cache, $httpCache | Out-Null
 
     $config = @"
@@ -162,14 +235,10 @@ function Invoke-AuditCase {
             $env:NUGET_HTTP_CACHE_PATH = $httpCache
             Push-Location $checkout
             try {
-                try {
-                    $output = @(& $PowerShellExecutable -NoProfile -ExecutionPolicy Bypass -File 'scripts/Test-DependencySecurity.ps1' 2>&1)
-                    $exitCode = $LASTEXITCODE
-                }
-                catch {
-                    $output = @($_)
-                    $exitCode = if ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
-                }
+                $outFile = Join-Path $caseRoot 'integrated.out.txt'; $errFile = Join-Path $caseRoot 'integrated.err.txt'
+                $proc = Start-Process -FilePath $PowerShellExecutable -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File','scripts/Test-DependencySecurity.ps1') -WorkingDirectory $checkout -RedirectStandardOutput $outFile -RedirectStandardError $errFile -WindowStyle Hidden -PassThru
+                if (-not $proc.WaitForExit(900000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue; $output = @('Integrated audit timed out after 900 seconds.'); $exitCode = $null }
+                else { $output = @(Get-Content $outFile, $errFile -ErrorAction SilentlyContinue); $exitCode = $proc.ExitCode }
             }
             finally { Pop-Location }
         }
@@ -178,21 +247,31 @@ function Invoke-AuditCase {
             $env:NUGET_HTTP_CACHE_PATH = $oldHttpCache
         }
 
-        $diagnostics = @($output | ForEach-Object { "$($_)" } | Where-Object { $_ -match '\bNU\d{4}\b' })
+        $diagnosticLines = @($output | ForEach-Object { "$($_)" } | Where-Object { $_ -match '\bNU\d{4}\b' })
+        $diagnostics = @($diagnosticLines | ForEach-Object { if ($_ -match '(NU\d{4})') { $Matches[1] } } | Select-Object -Unique)
+        $lockAfter = Compare-LockSnapshot $lockBefore $checkout
+        $coverage = [ordered]@{ complete = (($output -join "`n") -match '4/4' -and ($output -join "`n") -match '3/3' -and ($output -join "`n") -match '2/2'); smoke = (($output -join "`n") -match '4/4'); importer = (($output -join "`n") -match '3/3'); utility = (($output -join "`n") -match '2/2') }
+        $failFast = [ordered]@{ observed = ($Name -in @('high','critical','retrieval-failure','incomplete') -and -not (($output -join "`n") -match 'Dependency audit passed for all six projects')); subsequentOperations = (($output -join "`n") -match 'normal') }
         $protocolEvidence.requests = if (Test-Path -LiteralPath $logPath) { @(Get-Content -LiteralPath $logPath) } else { @() }
         $result = [ordered]@{
             case = $Name
             affectedPackage = 'DocumentFormat.OpenXml.Framework'
             resolvedVersion = '3.5.1'
             versionRange = '[3.5.1, 3.5.2)'
-            nativeExitCode = $exitCode
+            fixtureExitCode = $null
+            nativeExitCode = $null
             integratedExitCode = $exitCode
             diagnostics = $diagnostics
+            diagnosticLines = $diagnosticLines
+            output = ($output -join "`n")
+            coverage = $coverage
+            failFast = $failFast
+            lockPreservation = $lockAfter
             protocol = $protocolEvidence
             requestLog = 'requests.log'
             expected = if ($Name -in @('low', 'moderate')) { 'nonzero advisory warning; complete audit succeeds' } else { 'blocking audit failure' }
         }
-        $result | ConvertTo-Json -Depth 8
+        Evaluate-Case $result | ConvertTo-Json -Depth 10
     }
     finally {
         try { Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port/shutdown" -TimeoutSec 2 | Out-Null } catch { }
@@ -252,14 +331,21 @@ if ($Server) {
     exit 0
 }
 
+if ($EvaluatorSelfTest) { Invoke-EvaluatorSelfTest; exit 0 }
+
 $root = Join-Path ([IO.Path]::GetTempPath()) ('spingen-dependency-audit-fixture-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 try {
     $cases = if ($Case -eq 'all') { @('low', 'moderate', 'high', 'critical', 'retrieval-failure', 'incomplete') } else { @($Case) }
+    $results = @()
     foreach ($name in $cases) {
         Write-Host "=== $name ==="
-        Invoke-AuditCase -Name $name -Root $root
+        $json = Invoke-AuditCase -Name $name -Root $root
+        $results += ($json | ConvertFrom-Json)
     }
+    $summary = [ordered]@{ fixtureExitCode = if (@($results | Where-Object classification -ne 'PASS').Count -eq 0) { 0 } else { 1 }; cases = $results }
+    $summary | ConvertTo-Json -Depth 12
+    if ($summary.fixtureExitCode -ne 0) { exit 1 }
 }
 finally {
     if (-not $KeepTemporary -and (Test-Path -LiteralPath $root)) { Remove-Item -LiteralPath $root -Recurse -Force }
