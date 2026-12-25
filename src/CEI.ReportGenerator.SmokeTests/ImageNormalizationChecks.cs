@@ -96,6 +96,7 @@ internal static class ImageNormalizationChecks
         report.Inspectors = "Synthetic Inspector";
         report.PersonnelOnSite = "Synthetic personnel";
         report.DescriptionOfWork = "Synthetic EXIF integration coverage.";
+        report.DrawingsReviewed = "S-001";
         report.Observations = "Synthetic EXIF integration coverage.";
         report.NewDiscrepancies = "None";
         report.PreviousDiscrepancies = "N/A";
