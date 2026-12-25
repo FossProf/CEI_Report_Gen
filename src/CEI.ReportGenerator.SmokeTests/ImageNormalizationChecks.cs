@@ -141,10 +141,10 @@ internal static class ImageNormalizationChecks
 
     private static bool ContainsOrientationTag(byte[] jpeg, int orientation)
     {
-        for (var i = 0; i + 27 < jpeg.Length; i++)
+        for (var i = 0; i + 8 < jpeg.Length; i++)
         {
             if (jpeg[i] == (byte)'E' && jpeg[i + 1] == (byte)'x' && jpeg[i + 2] == (byte)'i' && jpeg[i + 3] == (byte)'f'
-                && jpeg[i + 8] == 0x12 && jpeg[i + 9] == 0x01 && jpeg[i + 10] == 3 && jpeg[i + 12] == 1 && jpeg[i + 16] == orientation)
+                && FindTagValue(jpeg, i + 6) == orientation)
             {
                 return true;
             }
@@ -154,14 +154,30 @@ internal static class ImageNormalizationChecks
 
     private static bool ContainsAnyOrientationTag(byte[] jpeg)
     {
-        for (var i = 0; i + 12 < jpeg.Length; i++)
+        for (var i = 0; i + 8 < jpeg.Length; i++)
         {
-            if (jpeg[i] == 0x12 && jpeg[i + 1] == 0x01 && jpeg[i + 2] == 3 && jpeg[i + 4] == 1)
+            if (jpeg[i] == (byte)'E' && jpeg[i + 1] == (byte)'x' && jpeg[i + 2] == (byte)'i' && jpeg[i + 3] == (byte)'f'
+                && FindTagValue(jpeg, i + 6) is >= 1 and <= 8)
             {
                 return true;
             }
         }
         return false;
+    }
+
+    private static int FindTagValue(byte[] jpeg, int tiffStart)
+    {
+        if (tiffStart + 18 >= jpeg.Length || jpeg[tiffStart] != 'I' || jpeg[tiffStart + 1] != 'I') return 0;
+        var ifd = tiffStart + jpeg[tiffStart + 4];
+        if (ifd + 20 >= jpeg.Length) return 0;
+        var count = jpeg[ifd] | (jpeg[ifd + 1] << 8);
+        for (var i = 0; i < count; i++)
+        {
+            var entry = ifd + 2 + i * 12;
+            if (entry + 12 > jpeg.Length) return 0;
+            if (jpeg[entry] == 0x12 && jpeg[entry + 1] == 0x01) return jpeg[entry + 8];
+        }
+        return 0;
     }
 
     private static int FindOrientationValueOffset(byte[] jpeg)
