@@ -11,7 +11,7 @@ internal static class ImageNormalizationChecks
         [0, 2, 1, 3], [2, 0, 3, 1], [3, 1, 2, 0], [1, 3, 0, 2]
     ];
 
-    public static void Run(string workspace)
+    public static void Run(string workspace, string templatePath)
     {
         var root = Directory.CreateDirectory(Path.Combine(workspace, "image-normalization-tests")).FullName;
         for (var orientation = 1; orientation <= 8; orientation++)
@@ -62,19 +62,70 @@ internal static class ImageNormalizationChecks
         Assert(ImageNormalizer.GetNormalizedBytes(unsupported).SequenceEqual(unsupportedBytes), "unsupported EXIF orientation preserves original bytes");
 
         var malformed = Path.Combine(root, "malformed-exif.jpg");
-        var malformedBytes = CreateFixture(malformed, 1);
+        var malformedBytes = CreateFixture(malformed, 6);
+        Assert(ImageInfo.GetExifOrientation(malformed) == 6, "valid orientation 6 is recognized before metadata corruption");
         malformedBytes[FindOrientationValueOffset(malformedBytes) - 7] = 0;
         File.WriteAllBytes(malformed, malformedBytes);
         Assert(ImageInfo.GetExifOrientation(malformed) == 1, "malformed EXIF orientation is rejected by the parser");
         Assert(ImageNormalizer.GetNormalizedBytes(malformed).SequenceEqual(malformedBytes), "malformed EXIF input preserves original bytes");
 
         var undecodable = Path.Combine(root, "undecodable-oriented.jpg");
-        var oriented = CreateFixture(undecodable, 6);
-        var sos = Array.IndexOf(oriented, (byte)0xDA);
-        var truncated = oriented[..Math.Min(oriented.Length, sos < 0 ? oriented.Length : sos + 2)];
+        var truncated = new byte[] { 0xFF, 0xD8 }
+            .Concat(BuildExifSegment(6))
+            .Concat(new byte[] { 0xFF, 0xD9 })
+            .ToArray();
         File.WriteAllBytes(undecodable, truncated);
         Assert(ImageInfo.GetExifOrientation(undecodable) == 6, "undecodable JPEG still exposes its EXIF orientation");
         Assert(ImageNormalizer.GetNormalizedBytes(undecodable).SequenceEqual(truncated), "decoder failure falls back to unchanged oriented bytes");
+
+        RunReportStoreAndTemplateIntegration(root, templatePath, [2, 6, 7]);
+    }
+
+    private static void RunReportStoreAndTemplateIntegration(string root, string templatePath, int[] orientations)
+    {
+        var projectRoot = Path.Combine(root, "integration-project");
+        var sourcePaths = orientations.Select(value => Path.Combine(root, $"orientation-{value}.jpg")).ToArray();
+        var before = sourcePaths.ToDictionary(path => path, File.ReadAllBytes, StringComparer.OrdinalIgnoreCase);
+        var project = ProjectStore.Create(projectRoot, "EXIF Integration", "M1161", "Owner", "Manager", "GC", templatePath, sourcePaths[0], sourcePaths[0]);
+        var report = ReportDraftFactory.CreateBlank(project);
+        report.Date = new DateTime(2026, 12, 25);
+        report.Observations = "Synthetic EXIF integration coverage.";
+        report.Photos = sourcePaths.Select((path, index) => new Photo { SourcePath = path, Caption = $"Orientation {orientations[index]}" }).ToList();
+        ReportGenerator.SaveDraft(project, report);
+        var persisted = ReportStore.LoadReport(project, report.Number) ?? throw new InvalidDataException("EXIF integration report did not persist.");
+        Assert(persisted.Photos.Count == 3, "ReportStore persists all three EXIF integration photographs");
+        foreach (var photo in persisted.Photos)
+        {
+            var storedPath = ReportStore.StoredPhotoPath(project, persisted, photo);
+            Assert(File.Exists(storedPath), "ReportStore stored photo association resolves to a file");
+            Assert(ImageInfo.GetExifOrientation(storedPath) == 1, "ReportStore stored photo has neutral orientation metadata");
+            using var stored = new Bitmap(storedPath);
+            Assert(stored.Width is 48 or 24, "ReportStore stored photo is readable with expected width");
+            Assert(stored.Height is 24 or 48, "ReportStore stored photo is readable with expected height");
+        }
+        foreach (var pair in before)
+        {
+            Assert(File.ReadAllBytes(pair.Key).SequenceEqual(pair.Value), "ReportStore leaves external EXIF source bytes unchanged");
+        }
+
+        var result = ReportGenerator.GenerateDraft(project, persisted);
+        Assert(File.Exists(result.OutputPath), "TemplateFiller generates an EXIF integration DOCX");
+        using var document = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(result.OutputPath, false);
+        var main = document.MainDocumentPart ?? throw new InvalidDataException("Generated EXIF DOCX has no main part.");
+        var embeds = main.Document!.Descendants<DocumentFormat.OpenXml.Drawing.Blip>()
+            .Select(blip => blip.Embed?.Value)
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        Assert(embeds.Length >= 3, "TemplateFiller embeds all three EXIF integration photographs through drawing relationships");
+        foreach (var relationshipId in embeds)
+        {
+            var part = (DocumentFormat.OpenXml.Packaging.ImagePart)main.GetPartById(relationshipId!);
+            using var stream = part.GetStream();
+            using var image = new Bitmap(stream);
+            Assert(image.Width is 48 or 24, "DOCX relationship image has expected width");
+            Assert(image.Height is 24 or 48, "DOCX relationship image has expected height");
+        }
     }
 
     private static byte[] CreateFixture(string path, int orientation)
