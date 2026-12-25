@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using CEI.ReportGenerator.Core.Models;
 using CEI.ReportGenerator.Core.Services;
 
 internal static class ImageNormalizationChecks
