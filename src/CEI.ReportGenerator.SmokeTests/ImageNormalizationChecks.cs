@@ -90,7 +90,15 @@ internal static class ImageNormalizationChecks
         var project = ProjectStore.Create(projectRoot, "EXIF Integration", "M1161", "Owner", "Manager", "GC", templatePath, sourcePaths[0], sourcePaths[0]);
         var report = ReportDraftFactory.CreateBlank(project);
         report.Date = new DateTime(2026, 12, 25);
+        report.Temperature = "72";
+        report.Weather = "Sunny";
+        report.Locations = "Synthetic test location";
+        report.Inspectors = "Synthetic Inspector";
+        report.PersonnelOnSite = "Synthetic personnel";
+        report.DescriptionOfWork = "Synthetic EXIF integration coverage.";
         report.Observations = "Synthetic EXIF integration coverage.";
+        report.NewDiscrepancies = "None";
+        report.PreviousDiscrepancies = "N/A";
         report.Photos = sourcePaths.Select((path, index) => new Photo { SourcePath = path, Caption = $"Orientation {orientations[index]}" }).ToList();
         ReportGenerator.SaveDraft(project, report);
         var persisted = ReportStore.LoadReport(project, report.Number) ?? throw new InvalidDataException("EXIF integration report did not persist.");
