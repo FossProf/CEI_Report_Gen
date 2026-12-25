@@ -2,12 +2,14 @@
 
 ## Status
 
-**PARTIAL pending hosted verification.**
+**PASS for authorized implementation and hosted regression verification.**
 
 - Branch: `modernization/net10`
 - Starting commit: `60032aded12fdbadb662ac9799feaae915fe6329`
 - M11.6.1a hosted Build 114: **success**
 - M11.6.1a observed smoke total: 2,712 assertions
+- Current hosted Build 118: **success**
+- Current observed smoke total: **2,741 assertions** (the prior 2,609 baseline plus 132 new assertions)
 
 ## Corrections and additions
 
@@ -17,9 +19,9 @@ The smoke suite now exercises actual `ReportStore.SaveReport`/reload photo persi
 
 ## Verification boundary
 
-The local environment still produces the established `MSB4184` Windows SDK access error, so native execution was not repeated locally. The prior hosted Build 114 is the accepted native result for the corrected M11.6.1a standalone coverage. This commit requires a new ordinary hosted Build to establish the integration results and observed assertion total. No production implementation, project configuration, dependency, lock, workflow, template, or artifact was changed.
+The local environment still produces the established `MSB4184` Windows SDK access error, so native execution was not repeated locally. Hosted Build 118 completed dependency audit, locked restore, strict Debug/Release builds, Debug/Release smoke execution, and standalone utility build with zero warnings/errors. No production implementation, project configuration, dependency, lock, workflow, template, or artifact was changed.
 
 ## Preservation
 
-Six normal and six RID lock files remain present. The release artifact baseline remains 476 expected files with zero missing, unexpected, size, or SHA-256 mismatches from the current comparison. Negative mutation controls remain unexecuted because they require a permitted native execution environment.
+Six normal and six RID lock files remain present. A fresh release artifact comparison reports 476 expected, 476 actual, zero missing, unexpected, size, or SHA-256 mismatches. Negative mutation controls remain unexecuted because they require a permitted native execution environment.
 
