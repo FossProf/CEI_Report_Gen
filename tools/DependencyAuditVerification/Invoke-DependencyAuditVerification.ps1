@@ -15,12 +15,15 @@ param(
 
     ,
     [switch]$KeepTemporary,
-    [switch]$EvaluatorSelfTest
+    [switch]$EvaluatorSelfTest,
+    [switch]$FunctionSelfTest
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $scriptPath = [IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
+$lockCommon = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $scriptPath))) 'scripts\DependencyLockCommon.ps1'
+if (Test-Path -LiteralPath $lockCommon) { . $lockCommon }
 if ([string]::IsNullOrWhiteSpace($RepositoryRoot)) {
     $RepositoryRoot = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent (Split-Path -Parent $scriptPath)) '..'))
 }
@@ -80,13 +83,9 @@ function Get-VulnerabilityPage([string]$Name) {
 }
 
 function Get-LockSnapshot([string]$Path) {
-    $files = @(git -C $Path ls-files -z -- '**/packages.lock.json' | ForEach-Object { $_ -split "`0" } | Where-Object { $_ })
-    $snapshot = [ordered]@{}
-    foreach ($relative in $files) {
-        $full = Join-Path $Path $relative
-        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { $snapshot[$relative] = $null; continue }
-        $snapshot[$relative] = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
-    }
+    $snapshot = @{}
+    $paths = @(Assert-DependencyLockInventory -RepositoryRoot $Path)
+    foreach ($full in $paths) { $snapshot[$full] = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant() }
     return $snapshot
 }
 
@@ -103,6 +102,40 @@ function Get-ExpectedDiagnostic([string]$Name) {
         'low' { 'NU1901' }; 'moderate' { 'NU1902' }; 'high' { 'NU1903' }; 'critical' { 'NU1904' }
         'retrieval-failure' { 'NU1900' }; 'incomplete' { 'NU1905' }
     }
+}
+
+function Parse-AuditTranscript([string[]]$Lines) {
+    $ops = @(); $completions = @(); $active = $null; $diagnostics = @(); $failure = $null
+    foreach ($line in $Lines) {
+        if ($line -match '^Auditing (.+) \((win-x64|normal), direct and transitive\)$') { $active = [ordered]@{ target=$Matches[1]; graph=$Matches[2]; coverage=$null }; $ops += [pscustomobject]$active; continue }
+        if ($line -match '^NuGet audited (\d+)/(\d+) projects including project references\.$' -and $active) { $active.coverage = "$($Matches[1])/$($Matches[2])"; continue }
+        if ($line -match '^Dependency audit passed for all six projects \((win-x64|normal)\)\.$') { $completions += $Matches[1]; continue }
+        if ($line -match '^NuGet audit restore failed for (.+) \((win-x64|normal), exit (\d+)\)\.$') { $failure = [ordered]@{ target=$Matches[1]; graph=$Matches[2]; exitCode=[int]$Matches[3] } }
+        if ($active -and $line -match ('^' + [regex]::Escape($active.target) + ' (NU\d{4})')) { $diagnostics += [ordered]@{ target=$active.target; graph=$active.graph; code=$Matches[1] } }
+    }
+    $expectedTargets = @('CEI_Report_Gen.sln','src/CEI.ReportGenerator.SmokeTests/CEI.ReportGenerator.SmokeTests.csproj','src/CEI.ReportImporter.App/CEI.ReportImporter.App.csproj','tools/UpdateTemplateTags/UpdateTemplateTags.csproj')
+    $expected = @(); foreach($g in @('win-x64','normal')) { foreach($t in $expectedTargets) { $expected += "$g|$t" } }
+    $actual = @($ops | ForEach-Object { "$($_.graph)|$($_.target)" })
+    [pscustomobject]@{ operations=$ops; completions=$completions; diagnostics=$diagnostics; failure=$failure; sequenceValid=([string]::Join('|',$actual) -eq [string]::Join('|',$expected) -and @($completions).Count -eq 2) }
+}
+
+function Get-NativeRequestEvidence([string[]]$Lines, [int]$Offset) {
+    $phase = @($Lines | Select-Object -Skip $Offset | Where-Object { $_ -notmatch '^GET /shutdown$' })
+    [pscustomobject]@{ requests=$phase; serviceIndex=($phase -contains 'GET /v3/index.json'); vulnerabilityIndex=($phase -contains 'GET /v3/vulnerabilities/index.json'); vulnerabilityPage=($phase -contains 'GET /v3/vulnerabilities/base.json'); count=$phase.Count }
+}
+
+function Invoke-FunctionSelfTest {
+    $root = Join-Path ([IO.Path]::GetTempPath()) ('spingen-fixture-function-test-' + [Guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $root | Out-Null
+    try {
+        foreach($p in (Get-DependencyLockPaths $root)) { New-Item -ItemType Directory -Force (Split-Path $p) | Out-Null; [IO.File]::WriteAllText($p,'{}') }
+        $valid = $true; try { $before = Get-LockSnapshot $root } catch { $valid = $false }
+        $missing = $false; Remove-Item (Get-DependencyLockPaths $root)[0]; try { [void](Get-LockSnapshot $root) } catch { $missing = $true }
+        $transcript = @('NU1901 low and NU1902 moderate warn.','Auditing CEI_Report_Gen.sln (win-x64, direct and transitive)','CEI_Report_Gen.sln NU1901','Auditing src/CEI.ReportGenerator.SmokeTests/CEI.ReportGenerator.SmokeTests.csproj (win-x64, direct and transitive)','NuGet audited 4/4 projects including project references.','Auditing src/CEI.ReportImporter.App/CEI.ReportImporter.App.csproj (win-x64, direct and transitive)','NuGet audited 3/3 projects including project references.','Auditing tools/UpdateTemplateTags/UpdateTemplateTags.csproj (win-x64, direct and transitive)','NuGet audited 2/2 projects including project references.','Dependency audit passed for all six projects (win-x64).','Auditing CEI_Report_Gen.sln (normal, direct and transitive)','Auditing src/CEI.ReportGenerator.SmokeTests/CEI.ReportGenerator.SmokeTests.csproj (normal, direct and transitive)','NuGet audited 4/4 projects including project references.','Auditing src/CEI.ReportImporter.App/CEI.ReportImporter.App.csproj (normal, direct and transitive)','NuGet audited 3/3 projects including project references.','Auditing tools/UpdateTemplateTags/UpdateTemplateTags.csproj (normal, direct and transitive)','NuGet audited 2/2 projects including project references.','Dependency audit passed for all six projects (normal).')
+        $parsed = Parse-AuditTranscript $transcript; $policyExcluded = -not (@($parsed.diagnostics).Count -eq 0)
+        $http = Get-NativeRequestEvidence @('GET /v3/index.json','GET /v3/vulnerabilities/index.json','GET /v3/vulnerabilities/base.json','GET /shutdown') 0
+        $results = @([pscustomobject]@{test='valid inventory';passed=$valid},[pscustomobject]@{test='missing lock rejected';passed=$missing},[pscustomobject]@{test='operation parser';passed=$parsed.sequenceValid},[pscustomobject]@{test='policy announcement excluded';passed=$policyExcluded},[pscustomobject]@{test='native HTTP evidence';passed=($http.serviceIndex -and $http.vulnerabilityIndex -and $http.vulnerabilityPage)})
+        $results | ConvertTo-Json -Depth 6; if(@($results|Where-Object{-not $_.passed}).Count){exit 1}
+    } finally { if(Test-Path $root){Remove-Item $root -Recurse -Force} }
 }
 
 function Evaluate-Case($Result) {
@@ -331,6 +364,7 @@ if ($Server) {
     exit 0
 }
 
+if ($FunctionSelfTest) { Invoke-FunctionSelfTest; exit 0 }
 if ($EvaluatorSelfTest) { Invoke-EvaluatorSelfTest; exit 0 }
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ('spingen-dependency-audit-fixture-' + [Guid]::NewGuid().ToString('N'))
