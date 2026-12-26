@@ -43,6 +43,10 @@ This folder is the primary documentation suite for the current SPINgen baseline.
 The active verification and build policy is maintained in [Development Guidelines](DevelopmentGuidelines.md#authoritative-verification-and-build-policy). The current reconciliation evidence is recorded in [M12.2a Documentation Correction](Technical-Modernization-M12.2a-Documentation-Correction.md); historical modernization records remain evidence, not operating instructions.
 
 The consolidated modernization closeout and release-readiness register is [M12.3 Closeout](Technical-Modernization-M12.3-Closeout.md). It records qualified dispositions and open gates; it is not production release authorization.
+
+## Living technical debt
+
+[Technical Debt Register](TechnicalDebt.md) is the authoritative living register for unresolved limitations, verification gaps, documentation discrepancies and release requirements. Review it before every implementation slice.
 # Documentation authority
 
 Active entry points are the repository `README.md`, this index, `QuickStart.md`, `DevelopmentGuidelines.md`, `Architecture.md`, `DeveloperArchitecture.md`, `Deployment.md`, `ReleaseGuide.md`, and `ProjectStructure.md`. `Technical-Modernization-*.md` and `releases/*.md` are historical evidence unless explicitly identified as current. The M12.1/M12.2 records preserve deferred release gates; the synthetic advisory fixture is suspended.

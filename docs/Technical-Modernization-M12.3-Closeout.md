@@ -2,7 +2,7 @@
 
 ## Closeout status
 
-**PARTIAL — modernization closeout is documented; production release is not accepted or authorized.** This record was prepared on `modernization/net10` from clean commit `f15e4b259332e767a466d82b731c166d334bcb67`. Hosted Build 124 is successful. The accepted hosted regression baseline is 118 sections and 2,756 assertions. Those assertions are execution evidence, not a code-coverage percentage.
+**M12.3: accepted with qualifications. M12: closed with qualifications. General technical modernization: concluded.** M10 remains suspended, M13 remains pending, and production release is not accepted or authorized. This record was prepared on `modernization/net10` from clean commit `f15e4b259332e767a466d82b731c166d334bcb67`. Hosted Build 125 is successful. The accepted hosted regression baseline is 118 sections and 2,756 assertions. Those assertions are execution evidence, not a code-coverage percentage.
 
 Historical implementation records are preserved unchanged. This record consolidates their dispositions and does not convert qualified acceptance, source inspection, smoke execution or technical review into production release acceptance.
 
@@ -42,7 +42,7 @@ M1 through M9 established the package remediation, SDK/CI alignment, compatibili
 | M10 | Installer audit, licensing assessment and migration options. | **Suspended** | Do not resume without product-owner licensing/technology decisions and release authorization. |
 | M11 | Compiler/analyzer standards, culture contracts, importer protections, locking/reproducibility and regression completion. | Closed with qualifications | EXIF, RecentProjectStore, reproducibility, advisory fixture and interactive UAT limitations remain. |
 | M12 | Documentation audit, reconciliation and closeout. | Documentation closeout | Does not constitute release acceptance. |
-| M13 | Future post-modernization feature work. | **Pending** | No M13 work is authorized by this slice. |
+| M13 | Production Release Acceptance. | **Pending** | M13 is a release-acceptance milestone, not feature development. Future UI/UX, themes, field notes, project documents, filename configuration and AI remain separate feature initiatives. |
 
 ## Current architecture
 
@@ -70,7 +70,9 @@ No item is silently waived. The product owner and technical reviewer retain acce
 
 ## User acceptance testing register
 
-Recorded evidence does not support claiming complete interactive acceptance. M5 explicitly recorded interactive verification as pending; M11.3.1c.1/.2 explicitly retain product-owner date UAT as pending; M11.3.2a marks close-during-import as NOT TESTED. Automated date-format and shutdown/control-flow assertions are not UAT. Historical importer date and lifecycle UAT remain pending. Installer lifecycle UAT remains pending. The synthetic scenarios still needed before deployment are Generator launch/project/report/preview/finalization/reopen/shutdown, historical ISO/slash/fallback/conflict/correction/import/preservation cases, active-import close/cancel protection, and clean-machine install/upgrade/repair/uninstall/second-user checks.
+The following are product-owner reported results, not independently observed execution: M5 Generator UAT passed application launch, main window, synthetic project creation, draft report generation, Word preview, photo attachment/preview, project reopening and clean shutdown. M5 Historical Importer UAT passed application launch, main window and clean shutdown; synthetic scanning was **NOT TESTED**. M11 date-format UAT is recorded as **PASS 10/10**; UAT-M11-001 was closed after product-owner confirmation of successful shutdown. These results are retained and are not invalidated by earlier implementation records that predated the acceptance report.
+
+Still pending are Historical Importer date UAT, Historical Importer lifecycle UAT, installer lifecycle UAT and comprehensive production release acceptance. The remaining synthetic scenarios are the historical ISO/slash/fallback/conflict/correction/import/preservation cases, active-import close/cancel protection and clean-machine install/upgrade/repair/uninstall/second-user checks. Automated smoke assertions and source inspection remain distinct evidence classes.
 
 ## Production backup and preservation
 
@@ -106,3 +108,5 @@ Recommended sequence: (1) review and accept this documentation closeout; (2) obt
 ## Preservation and rollback
 
 All twelve locks, the artifact manifest, source, tests, workflows, scripts, project files, dependencies, installer configuration, templates and historical records remain unchanged. Rollback is a normal revert of the M12.3 documentation commit on `modernization/net10`; do not modify `main` or the baseline tag.
+
+The living issue register is [TechnicalDebt.md](TechnicalDebt.md). This closeout is the historical modernization summary; `TechnicalDebt.md` is the authoritative maintained register, and earlier modernization records remain supporting evidence.

@@ -95,7 +95,7 @@ That separation protects:
 - Project metadata: `<project root>\\<project folder>\\project.json`.
 - Project template: `<project folder>\\Template.docx`.
 - Signatures: `<project folder>\\Signatures\\`.
-- Report metadata: `<project folder>\\Reports\\NNNN\\report.json`, where `NNNN` is the zero-padded storage-directory presentation of the report number. The underlying report number is an unrestricted positive integer; padding does not impose a four-digit limit.
+- Report metadata: `<project folder>\\Reports\\NNNN\\report.json`, where `NNNN` is the zero-padded storage-directory presentation of the report number. The underlying report number is a signed 32-bit `int` validated by the application as greater than zero; `D4` padding is a minimum display width and does not impose a four-digit maximum.
 - Photos: `<project folder>\\Reports\\NNNN\\photos\\` stores project-local copies of supported report photo files. General arbitrary attachments are not an implemented storage category.
 - Working previews: `<project folder>\\Reports\\NNNN\\working\\preview.docx`.
 - Issued/final documents: `<project folder>\\Reports\\NNNN\\YYYY-MM-DD {project name} SPIN Report #{number}.docx`.
