@@ -17,12 +17,16 @@ CEI_Report_Gen/
 |-- src/
 |   |-- CEI.ReportGenerator.App/
 |   |-- CEI.ReportGenerator.Core/
-|   `-- CEI.ReportGenerator.SmokeTests/
+|   |-- CEI.ReportGenerator.SmokeTests/
+|   |-- CEI.ReportImporter.Core/
+|   `-- CEI.ReportImporter.App/
 |-- templates/
 |   `-- CEI_Base_Template_Refined.docx
 `-- tools/
     `-- UpdateTemplateTags/
 ```
+
+The solution contains the five `src` projects above. `tools/UpdateTemplateTags` is a standalone utility and is not a solution member.
 
 ## Project Data Root
 
@@ -84,6 +88,25 @@ That separation protects:
 - project portability
 - Git hygiene
 - field data retention
+
+## Exact storage paths and responsibilities
+
+- Default project root: `%USERPROFILE%\\Documents\\SPINgen\\Projects\\`; the user may configure a different absolute project root in application settings.
+- Project metadata: `<project root>\\<project folder>\\project.json`.
+- Project template: `<project folder>\\Template.docx`.
+- Signatures: `<project folder>\\Signatures\\`.
+- Report metadata: `<project folder>\\Reports\\NNNN\\report.json`, where `NNNN` is the internal four-digit storage directory; report numbering and directory layout are separate from the final filename.
+- Photos and attachments: `<project folder>\\Reports\\NNNN\\photos\\`.
+- Working previews: `<project folder>\\Reports\\NNNN\\working\\preview.docx`.
+- Issued/final documents: `<project folder>\\Reports\\NNNN\\YYYY-MM-DD {project name} SPIN Report #{number}.docx`.
+- Archive location: there is no separate archive directory in the current layout; finalized documents remain in their numbered report directory.
+- Historical import metadata: `<project folder>\\Reports\\NNNN\\import-metadata.json` with source filename, source path at import, source SHA-256, parser profile and warnings.
+- Preserved historical source documents: no project-local copy is currently made; the original `.docx` remains at its selected source path and is referenced by import metadata.
+- Current application settings: `%LOCALAPPDATA%\\SPINgen\\settings.json`.
+- Legacy application settings: `%LOCALAPPDATA%\\CEI Report Generator\\settings.json`, read only when the current settings file is absent.
+- Recent-project storage: `%APPDATA%\\CEIReportGenerator\\recent-projects.json`.
+
+Project-local data and per-user application storage are distinct. Do not access real user data when validating these paths.
 ## Current six-project solution
 
 The active solution inventory is `CEI.ReportGenerator.App`, `CEI.ReportGenerator.Core`, `CEI.ReportGenerator.SmokeTests`, `CEI.ReportImporter.App`, `CEI.ReportImporter.Core`, and `tools/UpdateTemplateTags`. Historical modernization records and release notes are evidence documents, not additional projects or active build targets.

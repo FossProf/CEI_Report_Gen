@@ -9,6 +9,14 @@ This guide is for a first successful SPINgen run on a Windows machine.
 - A Special Inspector signature image in `.png`, `.jpg`, or `.jpeg`
 - A Project Manager signature image in `.png`, `.jpg`, or `.jpeg`
 
+### Runtime and developer requirements
+
+- Running an existing self-contained packaged SPINgen application requires supported Windows x64 and does not require the .NET SDK or a separate .NET runtime.
+- Running a framework-dependent build requires the matching Windows Desktop runtime for `net10.0-windows`.
+- Developing and building this repository requires the pinned .NET SDK 10.0.405, the Windows Desktop runtime, and the committed lock files. Use the locked restore and verification commands in [Development Guidelines](DevelopmentGuidelines.md#authoritative-verification-and-build-policy).
+
+The supported configuration is Windows 10/11 x64. Do not use the operator prerequisites as a claim that an operator must install the SDK.
+
 ## First Run
 
 1. Launch `SPINgen`.
@@ -52,6 +60,3 @@ Example:
 - Open [Troubleshooting](Troubleshooting.md).
 - Check the affected report folder for `generation-error.log`.
 - Validate the project from the Project menu.
-# Current prerequisites
-
-Use the repository-pinned .NET SDK 10.0.405 (`global.json`) on Windows. The application projects target `net10.0-windows`; install the Windows Desktop runtime required by the smoke tests. Restore with the committed lock files and use the ordinary Build commands documented in `DevelopmentGuidelines.md`; do not use unlocked or force-evaluated restore as normal development practice.

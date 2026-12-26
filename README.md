@@ -1,6 +1,6 @@
 # SPINgen
 
-> Current modernization baseline (M12.2): development uses .NET SDK 10.0.405 (`global.json` with `latestPatch`); the six projects target `net10.0-windows`. Hosted Build 122 passed with 118 smoke sections and 2,756 assertions. Historical release artifacts and installer instructions below are not a declaration of a current production release.
+> Current modernization baseline (M12.2): development uses .NET SDK 10.0.405 (`global.json` with `latestPatch`); five solution projects and the standalone utility target `net10.0-windows`. Hosted Build 122 passed with 118 smoke sections and 2,756 assertions. Historical release artifacts and installer instructions below are not a declaration of a current production release.
 
 A standalone Windows desktop application that generates Cornerstone Engineering & Inspection
 (CEI) special inspection reports from an approved Word template.
@@ -40,9 +40,10 @@ runtime/user data and must not be committed to the repository.
 
 ## Requirements
 
-- Use a supported Windows x64 installation.
-- Build with the [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). The repository's `global.json` selects the latest installed stable 10.0.4xx patch starting at 10.0.405.
-- All six projects target `net10.0-windows`. The Windows x64 SDK includes the .NET 10 Desktop Runtime needed for framework-dependent app builds and smoke tests. On a machine without the SDK, install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) to run those builds. The self-contained Generator release includes its runtime.
+- Use a supported Windows 10/11 x64 installation.
+- Developers need the repository-pinned [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0); `global.json` selects 10.0.405 with `latestPatch`.
+- The five solution projects target `net10.0-windows`; `tools/UpdateTemplateTags` is a separate standalone utility. `CEI.ReportGenerator.App` and `CEI.ReportImporter.App` use WPF; the importer app also enables Windows Forms for folder dialogs.
+- Operators running a self-contained packaged application do not need the .NET SDK or a separate runtime. Framework-dependent local builds and smoke tests require the Windows Desktop runtime matching the target framework.
 
 ## Build and run
 
@@ -51,12 +52,16 @@ From the repository root, confirm the selected SDK and check for `Microsoft.Wind
 ```powershell
 dotnet --version
 dotnet --list-runtimes
-dotnet restore CEI_Report_Gen.sln
-dotnet build CEI_Report_Gen.sln --configuration Debug --no-restore
+.\scripts\Restore-LockedDependencies.ps1 -Mode normal -Target solution
+dotnet build CEI_Report_Gen.sln --configuration Debug --no-restore -p:TreatWarningsAsErrors=true
 dotnet run --project src/CEI.ReportGenerator.App --configuration Debug --no-build
 ```
 
+For complete hosted-equivalent verification, run `.\scripts\Test-DependencySecurity.ps1`, then `.\scripts\Restore-LockedDependencies.ps1 -Mode normal -Target all`, strict Debug and Release solution builds and smoke DLLs, and `dotnet build tools/UpdateTemplateTags/UpdateTemplateTags.csproj --configuration Release --no-restore -p:TreatWarningsAsErrors=true`. The utility is compiled, not executed, by the ordinary Build workflow.
+
 ## Building a Release
+
+Release packaging is not authorized on `modernization/net10`. M10 installer modernization is suspended; existing MSI/ZIP artifacts must remain preserved, independent production backup/restore is outstanding, and installer lifecycle validation is outstanding. The commands below document future authorized operations only. Do not run them as diagnostics.
 
 ```powershell
 .\scripts\build-release.ps1
@@ -68,7 +73,7 @@ Installer output: `artifacts/installer/SPINgen_0.4.0-alpha_x64.msi`
 
 Release output: `artifacts/release/`
 
-`build-release.ps1` is the authoritative local release command. It:
+`build-release.ps1` is the authoritative future release command. It:
 
 - cleans stale artifact directories
 - restores, builds, and optionally smoke-tests the solution
@@ -84,6 +89,8 @@ Useful options:
 - `.\scripts\build-release.ps1 -SkipInstaller`
 - `.\scripts\build-release.ps1 -SkipTests`
 - `.\scripts\build-release.ps1 -KeepArtifacts`
+
+These switches are not inherently safe or read-only. The script still cleans publish, installer, staging, release, and generated installer files unless `-KeepArtifacts` is used; `-KeepArtifacts` only suppresses cleanup after failure and does not preserve pre-existing outputs. `-SkipInstaller` still performs clean, restore, build, test (unless separately skipped), publish, ZIP and manifest generation. `publish-release.ps1` delegates to that same operation and is not a diagnostic command. Existing historical artifacts are distinct from any newly generated outputs.
 
 Deployment guidance: [Deployment](docs/Deployment.md)
 
@@ -122,7 +129,9 @@ CEI_Report_Gen/
 `-- src/
     |-- CEI.ReportGenerator.Core/
     |-- CEI.ReportGenerator.App/
-    `-- CEI.ReportGenerator.SmokeTests/
+    |-- CEI.ReportGenerator.SmokeTests/
+    |-- CEI.ReportImporter.Core/
+    `-- CEI.ReportImporter.App/
 ```
 
 `projects/` holds app-created project folders and should stay local-only.
@@ -208,8 +217,10 @@ never overwrite the final report, and never consume the report number.
 ## Smoke tests
 
 ```powershell
-dotnet build src/CEI.ReportGenerator.SmokeTests --configuration Debug
+dotnet build CEI_Report_Gen.sln --configuration Debug --no-restore -p:TreatWarningsAsErrors=true
 dotnet src\CEI.ReportGenerator.SmokeTests\bin\Debug\net10.0-windows\CEI.ReportGenerator.SmokeTests.dll
+dotnet build CEI_Report_Gen.sln --configuration Release --no-restore -p:TreatWarningsAsErrors=true
+dotnet src\CEI.ReportGenerator.SmokeTests\bin\Release\net10.0-windows\CEI.ReportGenerator.SmokeTests.dll
 ```
 
 Set `CEI_KEEP_WORKSPACE=1` to keep the temporary workspace the test uses for inspection.
@@ -218,5 +229,5 @@ Set `CEI_KEEP_WORKSPACE=1` to keep the temporary workspace the test uses for ins
 
 - If you see `SPINgen is currently running`, close the application and retry.
 - If artifact cleanup fails, close Explorer windows or processes holding files under `artifacts\`.
-- If WiX packaging is unavailable in the environment, run `.\scripts\build-release.ps1 -SkipInstaller` to produce a verified publish and portable ZIP without MSI packaging.
+- If WiX packaging is unavailable during a future authorized release, consult `docs/Deployment.md`; do not invoke `-SkipInstaller` as a diagnostic operation.
 - Windows SmartScreen may warn because current alpha installers are unsigned.

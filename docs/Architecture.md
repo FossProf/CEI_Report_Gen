@@ -208,4 +208,6 @@ The following systems are considered protected for the `0.4.0-alpha` SPINgen bas
 - OpenXML generation
 ## Current project inventory
 
-The solution contains six projects: `CEI.ReportGenerator.App` (WPF/Windows Forms UI), `CEI.ReportGenerator.Core` (project/report persistence, photo normalization and Word generation services), `CEI.ReportGenerator.SmokeTests` (executable regression harness), `CEI.ReportImporter.App` (importer UI), `CEI.ReportImporter.Core` (historical scanning/staging/commit services), and `tools/UpdateTemplateTags` (standalone utility). Roadmap notes for themes, field notes, project document management and AI are planned or deferred, not implemented application behavior.
+The solution contains five projects: `CEI.ReportGenerator.App` (WPF desktop UI), `CEI.ReportGenerator.Core` (project/report persistence, photo normalization and Word generation services), `CEI.ReportGenerator.SmokeTests` (executable regression harness), `CEI.ReportImporter.App` (WPF UI with Windows Forms folder-dialog support), and `CEI.ReportImporter.Core` (historical scanning, review and commit services). `tools/UpdateTemplateTags` is a sixth, standalone utility and is not a solution member. Roadmap notes for themes, field notes, project document management and AI are planned or deferred, not implemented application behavior.
+
+The authoritative regression qualifications are in [Development Guidelines](DevelopmentGuidelines.md#authoritative-verification-and-build-policy).

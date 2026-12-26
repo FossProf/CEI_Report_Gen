@@ -106,20 +106,21 @@ These components form the current protected baseline and should only change for 
 3. `ReportMatchSnippetBuilder` creates display context.
 4. App binds results to the shared report grid.
 
-### Historical Importer Scan Flow
+### Historical Importer Application Flow
 
-1. `HistoricalReportScanner` discovers `.docx` files in the selected source folder.
-2. The scanner delegates each file to `IHistoricalReportParser`.
-3. Parser output is wrapped into `HistoricalScanResult` entries.
-4. The full scan is returned as one `HistoricalScanSession`.
-5. `HistoricalReviewSession` wraps that scan into editable `HistoricalReviewItem` entries.
-6. The review UI binds a working copy per report and never mutates the original parse request.
-7. Future importer slices will consume only review-approved items during commit workflows.
+1. `HistoricalReportScanner` discovers top-level or recursive `.docx` files in the selected source folder.
+2. The scanner delegates each file to `IHistoricalReportParser`; `HistoricalDocumentParser` performs deterministic Open XML extraction with filename fallback and warnings.
+3. Parser output is wrapped into one `HistoricalScanSession`, then `HistoricalReviewSession` creates editable `HistoricalReviewItem` working copies while retaining the original parse request and source path.
+4. `HistoricalReviewValidator` gates corrected items into `Ready`; the UI lets the operator select a destination project, inspect warnings, edit fields, exclude items, and open the original source document.
+5. `HistoricalImportCommitEngine` imports only selected ready items through `HistoricalReportImportService`, stages report JSON/import metadata under the destination `Reports\\NNNN` folder, persists the report, and records the original source filename, path-at-import and SHA-256 in `import-metadata.json`. The source document itself remains at its selected source location; the service does not copy it into the project.
+6. Cancellation is checked between items; the importer window prevents close while an active import or cancellation is in progress, then refreshes the session and reports imported, skipped, duplicate and error counts.
+
+This is the implemented application lifecycle through import execution and report persistence. It is not evidence that the historical importer UAT has been completed; production-data backup and independent acceptance remain deferred.
 
 ### Release Flow
 
 1. `scripts\\build-release.ps1` cleans artifacts.
-2. `dotnet restore`, build, and tests run.
+2. The release script invokes `scripts\\Restore-LockedDependencies.ps1 -Mode win-x64 -Target solution`, then builds and tests.
 3. Publish output is generated and version-verified.
 4. MSI and portable ZIP are built from verified publish output.
 
@@ -159,7 +160,7 @@ Slice 6C adds a deliberate boundary between parsing and import commit:
 - `HistoricalReviewValidator` is the gate for moving an item into `Ready`.
 - `HistoricalReviewSession` provides review-state counts for the UI summary and filters.
 
-This boundary is intentionally review-only. It does not call `HistoricalReportImportService.Import`, does not select a destination project, and does not persist importer session state yet.
+The review model does not mutate the original parse request. The surrounding application supplies destination selection and calls the commit engine. The current WPF scanner window keeps the session in memory and does not persist session history.
 ## Current verification boundary
 
 The ordinary hosted Build is authoritative for native compilation and smoke execution. It audits dependencies, restores locked assets, builds Debug and Release with warnings as errors, runs both smoke configurations, and builds (but does not execute) UpdateTemplateTags. The current observed baseline is 118 sections and 2,756 assertions. Native advisory fixture verification and negative mutation controls remain deferred.

@@ -8,6 +8,8 @@
 
 ## Installer Procedure
 
+Production release is not authorized on `modernization/net10`. M10 installer modernization is suspended. Existing MSI/ZIP artifacts must remain preserved; independent production backup and restore remain outstanding; installer lifecycle validation remains outstanding. The commands in this document are for future, separately authorized release operations only and must not be executed in this slice.
+
 1. Build a release with `.\scripts\build-release.ps1`.
 2. Obtain `artifacts\installer\SPINgen_0.4.0-alpha_x64.msi`.
 3. Optionally keep `artifacts\release\SPINgen_0.4.0-alpha_win-x64.zip` for portable diagnostics.
@@ -38,10 +40,12 @@ Important output directories:
 - `artifacts/installer/`
 - `artifacts/release/`
 
-Diagnostic-only alternatives:
+Future authorized variants (not read-only diagnostics):
 
 - `.\scripts\build-release.ps1 -SkipInstaller`
 - `.\scripts\publish-release.ps1`
+
+`build-release.ps1` cleans `artifacts/publish`, `artifacts/installer`, `artifacts/installer-staging`, `artifacts/release`, and generated installer files before restoring, building, testing, publishing, and producing new ZIP/MSI outputs. `-KeepArtifacts` only suppresses cleanup in the failure handler; it does not preserve existing outputs. `-SkipInstaller` still cleans and generates a publish directory, portable ZIP and manifests. `publish-release.ps1` delegates to the same build-release operation and is not inherently safe or read-only. Historical MSI/ZIP artifacts are distinct from newly generated release artifacts.
 
 ## Installed Application Location
 
@@ -88,7 +92,7 @@ Windows SmartScreen may warn on first launch or install. Future release engineer
 - If installation fails, re-run the MSI with administrator permissions where required for a per-machine install.
 - If `SPINgen is currently running`, close it before invoking `build-release.ps1`.
 - If artifact cleanup fails, close Explorer windows or other processes holding files under `artifacts\`.
-- If WiX packaging is denied or unavailable, use `.\scripts\build-release.ps1 -SkipInstaller` to produce a verified publish and portable ZIP without MSI packaging.
+- If WiX packaging is denied or unavailable during a future authorized release, consult the release gates above; do not invoke `-SkipInstaller` as a diagnostic operation.
 
 ## Clean-Machine Acceptance Test
 
