@@ -43,6 +43,9 @@ try
     Console.WriteLine("\n== Image normalization EXIF coverage ==");
     ImageNormalizationChecks.Run(workspace, templatePath);
 
+    Console.WriteLine("\n== Recent project store isolation coverage ==");
+    RecentProjectStoreChecks.Run(workspace);
+
     Console.WriteLine("\n== Application settings ==");
     var settingsTestRoot = Path.Combine(workspace, "settings-tests");
     Directory.CreateDirectory(settingsTestRoot);

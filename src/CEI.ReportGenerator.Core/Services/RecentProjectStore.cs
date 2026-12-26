@@ -17,16 +17,22 @@ public static class RecentProjectStore
         "recent-projects.json");
 
     public static void Record(string name, string folderPath, int maxEntries = 10)
+        => RecordAt(FilePath, name, folderPath, maxEntries);
+
+    internal static void RecordAt(string filePath, string name, string folderPath, int maxEntries = 10)
     {
-        var entries = Load().Where(e => !string.Equals(e.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase)).ToList();
+        var entries = LoadAt(filePath).Where(e => !string.Equals(e.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase)).ToList();
         entries.Insert(0, new RecentProjectEntry { Name = name, FolderPath = folderPath, LastOpenedUtc = DateTime.UtcNow });
         entries = entries.Take(Math.Clamp(maxEntries, 1, 25)).ToList();
-        JsonStore.Save(FilePath, entries);
+        JsonStore.Save(filePath, entries);
     }
 
     public static List<RecentProjectEntry> Load(int? maxEntries = null)
+        => LoadAt(FilePath, maxEntries);
+
+    internal static List<RecentProjectEntry> LoadAt(string filePath, int? maxEntries = null)
     {
-        if (!JsonStore.TryLoad<List<RecentProjectEntry>>(FilePath, out var loaded, out _))
+        if (!JsonStore.TryLoad<List<RecentProjectEntry>>(filePath, out var loaded, out _))
         {
             return new List<RecentProjectEntry>();
         }
@@ -39,7 +45,7 @@ public static class RecentProjectStore
 
         if (valid.Count != entries.Count)
         {
-            JsonStore.Save(FilePath, valid);
+            JsonStore.Save(filePath, valid);
         }
 
         if (maxEntries is not null)
@@ -51,8 +57,11 @@ public static class RecentProjectStore
     }
 
     public static void Remove(string folderPath)
+        => RemoveAt(FilePath, folderPath);
+
+    internal static void RemoveAt(string filePath, string folderPath)
     {
-        var entries = Load().Where(e => !string.Equals(e.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase)).ToList();
-        JsonStore.Save(FilePath, entries);
+        var entries = LoadAt(filePath).Where(e => !string.Equals(e.FolderPath, folderPath, StringComparison.OrdinalIgnoreCase)).ToList();
+        JsonStore.Save(filePath, entries);
     }
 }
