@@ -90,7 +90,7 @@ Useful options:
 - `.\scripts\build-release.ps1 -SkipTests`
 - `.\scripts\build-release.ps1 -KeepArtifacts`
 
-These switches are not inherently safe or read-only. The script still cleans publish, installer, staging, release, and generated installer files unless `-KeepArtifacts` is used; `-KeepArtifacts` only suppresses cleanup after failure and does not preserve pre-existing outputs. `-SkipInstaller` still performs clean, restore, build, test (unless separately skipped), publish, ZIP and manifest generation. `publish-release.ps1` delegates to that same operation and is not a diagnostic command. Existing historical artifacts are distinct from any newly generated outputs.
+These switches are not inherently safe or read-only. Initial cleanup of publish, installer, staging, release, and generated installer paths occurs regardless of `-KeepArtifacts`; `-KeepArtifacts` only suppresses cleanup in the failure handler. It does not preserve pre-existing outputs. `-SkipInstaller` still performs clean, restore, build, test (unless separately skipped), publish, ZIP and manifest generation. `publish-release.ps1` delegates to that same operation and is not a diagnostic command. Existing historical artifacts are distinct from any newly generated outputs.
 
 Deployment guidance: [Deployment](docs/Deployment.md)
 
