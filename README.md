@@ -1,5 +1,7 @@
 # SPINgen
 
+> Current modernization baseline (M12.2): development uses .NET SDK 10.0.405 (`global.json` with `latestPatch`); the six projects target `net10.0-windows`. Hosted Build 122 passed with 118 smoke sections and 2,756 assertions. Historical release artifacts and installer instructions below are not a declaration of a current production release.
+
 A standalone Windows desktop application that generates Cornerstone Engineering & Inspection
 (CEI) special inspection reports from an approved Word template.
 

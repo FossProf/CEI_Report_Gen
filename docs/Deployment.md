@@ -113,3 +113,6 @@ Test steps:
 10. Reopen the project.
 11. Uninstall the application.
 12. Confirm the user project still exists.
+## Release status clarification
+
+The MSI and portable ZIP paths documented below identify historical/recovered `0.4.0-alpha` artifacts and the existing release workflow. They are not evidence of a current production release from `modernization/net10`. Installer modernization, licensing, upgrade/downgrade, repair/uninstall, independent backup/restore and production acceptance remain open release gates.

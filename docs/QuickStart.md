@@ -52,3 +52,6 @@ Example:
 - Open [Troubleshooting](Troubleshooting.md).
 - Check the affected report folder for `generation-error.log`.
 - Validate the project from the Project menu.
+# Current prerequisites
+
+Use the repository-pinned .NET SDK 10.0.405 (`global.json`) on Windows. The application projects target `net10.0-windows`; install the Windows Desktop runtime required by the smoke tests. Restore with the committed lock files and use the ordinary Build commands documented in `DevelopmentGuidelines.md`; do not use unlocked or force-evaluated restore as normal development practice.

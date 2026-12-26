@@ -160,3 +160,6 @@ Slice 6C adds a deliberate boundary between parsing and import commit:
 - `HistoricalReviewSession` provides review-state counts for the UI summary and filters.
 
 This boundary is intentionally review-only. It does not call `HistoricalReportImportService.Import`, does not select a destination project, and does not persist importer session state yet.
+## Current verification boundary
+
+The ordinary hosted Build is authoritative for native compilation and smoke execution. It audits dependencies, restores locked assets, builds Debug and Release with warnings as errors, runs both smoke configurations, and builds (but does not execute) UpdateTemplateTags. The current observed baseline is 118 sections and 2,756 assertions. Native advisory fixture verification and negative mutation controls remain deferred.

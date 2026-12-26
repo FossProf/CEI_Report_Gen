@@ -39,3 +39,6 @@ This folder is the primary documentation suite for the current SPINgen baseline.
 - [Release 0.4.0-alpha](releases/0.4.0-alpha.md)
 - [Documentation Changelog](Changelog.md)
 - [Repository Changelog](../CHANGELOG.md)
+# Documentation authority
+
+Active entry points are the repository `README.md`, this index, `QuickStart.md`, `DevelopmentGuidelines.md`, `Architecture.md`, `DeveloperArchitecture.md`, `Deployment.md`, `ReleaseGuide.md`, and `ProjectStructure.md`. `Technical-Modernization-*.md` and `releases/*.md` are historical evidence unless explicitly identified as current. The M12.1/M12.2 records preserve deferred release gates; the synthetic advisory fixture is suspended.

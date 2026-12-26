@@ -206,3 +206,6 @@ The following systems are considered protected for the `0.4.0-alpha` SPINgen bas
 - project/report JSON contracts
 - template validation
 - OpenXML generation
+## Current project inventory
+
+The solution contains six projects: `CEI.ReportGenerator.App` (WPF/Windows Forms UI), `CEI.ReportGenerator.Core` (project/report persistence, photo normalization and Word generation services), `CEI.ReportGenerator.SmokeTests` (executable regression harness), `CEI.ReportImporter.App` (importer UI), `CEI.ReportImporter.Core` (historical scanning/staging/commit services), and `tools/UpdateTemplateTags` (standalone utility). Roadmap notes for themes, field notes, project document management and AI are planned or deferred, not implemented application behavior.

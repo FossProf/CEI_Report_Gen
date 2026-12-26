@@ -84,3 +84,6 @@ That separation protects:
 - project portability
 - Git hygiene
 - field data retention
+## Current six-project solution
+
+The active solution inventory is `CEI.ReportGenerator.App`, `CEI.ReportGenerator.Core`, `CEI.ReportGenerator.SmokeTests`, `CEI.ReportImporter.App`, `CEI.ReportImporter.Core`, and `tools/UpdateTemplateTags`. Historical modernization records and release notes are evidence documents, not additional projects or active build targets.
