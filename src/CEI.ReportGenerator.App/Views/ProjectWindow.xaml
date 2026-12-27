@@ -42,7 +42,9 @@
         </Style>
     </Window.Resources>
     <DockPanel Background="{StaticResource AppBackgroundBrush}">
-        <Menu DockPanel.Dock="Top">
+        <Menu DockPanel.Dock="Top"
+              Background="{StaticResource SurfaceBrush}"
+              Foreground="{StaticResource PrimaryTextBrush}">
             <MenuItem Header="_File">
                 <MenuItem Header="_New Report" InputGestureText="Ctrl+N" Click="NewReportMenuItem_Click">
                     <MenuItem.Icon>
@@ -382,6 +384,8 @@
                                Foreground="{StaticResource SecondaryTextBrush}" Visibility="Collapsed"
                                Text="No reports have been created for this project."/>
                     <DataGrid x:Name="ReportsGrid" Grid.Row="2"
+                              Background="{StaticResource SurfaceBrush}"
+                              BorderBrush="{StaticResource BorderBrush}"
                               IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
                               SelectionMode="Single" HeadersVisibility="Column"
                               MouseDoubleClick="ReportsGrid_MouseDoubleClick"

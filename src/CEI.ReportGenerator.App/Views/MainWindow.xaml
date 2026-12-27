@@ -7,7 +7,9 @@
         Loaded="Window_Loaded"
         PreviewKeyDown="Window_PreviewKeyDown">
     <DockPanel Background="{StaticResource AppBackgroundBrush}">
-        <Menu DockPanel.Dock="Top">
+        <Menu DockPanel.Dock="Top"
+              Background="{StaticResource SurfaceBrush}"
+              Foreground="{StaticResource PrimaryTextBrush}">
             <MenuItem Header="_File">
                 <MenuItem Header="_New Project..." InputGestureText="Ctrl+N" Click="NewProjectMenuItem_Click">
                     <MenuItem.Icon>
@@ -76,6 +78,8 @@
                         </StackPanel>
                     </Border>
                     <ListBox x:Name="RecentList" Grid.Row="1"
+                             Background="{StaticResource SurfaceBrush}"
+                             BorderBrush="{StaticResource BorderBrush}"
                              MouseDoubleClick="RecentList_MouseDoubleClick"
                              SelectionChanged="RecentList_SelectionChanged"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
