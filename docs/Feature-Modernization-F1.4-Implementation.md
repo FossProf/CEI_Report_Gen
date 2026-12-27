@@ -74,7 +74,13 @@ TD-013 remain unchanged; no release gate was waived.
 Before publication, XML parsing, diff hygiene, the twelve-lock inventory and the
 476-file artifact preservation comparison were checked. The fresh artifact result
 was 476 expected/actual files with zero missing, extra, size or SHA-256 mismatches.
-Local restore/build remains subject to TD-003; hosted verification is authoritative.
+Local restore/build remains subject to TD-003. Hosted Build 134 for final commit
+`a58f2e0f11a0809345acecb0af7089f810c38043` passed SDK selection (`10.0.405`),
+dependency audit in normal and win-x64 modes, locked restore and lock immutability,
+strict Debug and Release builds with 0 warnings/errors, both smoke suites with
+2,756 assertions and `ALL SMOKE TESTS PASSED`, and standalone utility compilation.
+Build 133 exposed and corrected one missing `ProjectLayout` namespace import before
+this successful verification; no behavior or scope expansion resulted.
 
 ## Focused product-owner UAT checklist
 
