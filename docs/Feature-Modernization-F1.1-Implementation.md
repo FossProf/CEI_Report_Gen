@@ -62,11 +62,18 @@ The following checks were performed from the repository root:
 - No project files, schemas, workflows, dependencies, `main`,
   `modernization/net10`, tags or TB1 artifacts were changed.
 
-Established strict Debug/Release build, smoke and dependency-audit evidence remains
-the F0 baseline (118 sections / 2,756 assertions). Local native execution is subject
-to the documented TD-003 MSB4184 restriction; this slice does not weaken safeguards
-or execute `UpdateTemplateTags`. Hosted ordinary Build verification is required
-after publication and must be distinguished from individually inspected logs.
+Hosted ordinary Build 129 independently completed successfully for commit
+`ba4453b63a6b3d671f8b62ed5c63d6980d6abe7b`. The inspected job completed pinned SDK
+selection (`10.0.405`), locked restore and lock immutability, dependency audit for
+all six projects in both normal and win-x64 modes, strict Debug and Release solution
+builds (0 warnings / 0 errors), Debug and Release smoke suites (`2,756` assertions
+each; `ALL SMOKE TESTS PASSED`) and the standalone UpdateTemplateTags Release build
+(0 warnings / 0 errors). The workflow itself was not changed.
+
+Established strict local execution remains subject to the documented TD-003 MSB4184
+Windows SDK permission restriction; this slice does not weaken safeguards or execute
+`UpdateTemplateTags` locally. Hosted evidence is distinguished from the local
+limitation above.
 
 ## Technical debt reconciliation
 
