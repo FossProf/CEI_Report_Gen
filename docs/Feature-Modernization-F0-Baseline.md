@@ -103,21 +103,49 @@ UI work must not alter project or report JSON contracts, project directory layou
 
 These are compatibility assessments, not implementation designs or authorizations.
 
+## Product-owner roadmap established after the F0 source assessment
+
+The following roadmap records newly established product direction from product-owner
+discussions. It is distinct from the source findings and compatibility assessments
+above; it does not claim that any of these future capabilities already exist.
+
+| Future feature | Direction |
+|---|---|
+| F0 | Feature Development Foundation. |
+| F1 | Application Shell, UI/UX Modernization and Overview Dashboard. The future dashboard may be customizable and theme-compatible, with registered widget identifiers, configurable visibility, future position/size preferences, persistent preferences, asynchronous refresh, offline/disconnected states, internal navigation and external website navigation. Proposed widgets are active projects, recent projects, draft reports, recently issued reports, field notes, recent documents, weather, Outlook email, Outlook Calendar, quick tools and custom website shortcuts. Basic website shortcuts belong in F1; authenticated connectors belong in F8. |
+| F2 | Themes and Appearance Customization, including separately authorized runtime switching and preference persistence. |
+| F3 | Historical Importer Integration while retaining the standalone Importer until integrated behavior is verified. |
+| F4 | Template Wizard and Library. |
+| F5 | Independent Field Notes. |
+| F6 | Project Document Management. |
+| F7 | Dynamic Report Filenames. |
+| F8 | External Connectors and Widgets. Website shortcuts are Level 1; optional authenticated widgets are Level 2; optional embedded viewers and project-specific integration are Level 3. Future authenticated work may evaluate Microsoft Graph, MSAL, delegated read-only permissions, secure token storage and optional WebView2 rendering, but corporate authorization remains unverified and SPINgen must work without connectivity. |
+| F9 | Optional Local AI Toolkit Integration. |
+
+Dashboard widget implementation, Importer integration, template-wizard implementation,
+external authentication and AI integration are not part of this slice.
+
 ## Proposed implementation slices
 
 | Slice | Objective and benefit | Expected scope/dependencies | Debt, regression and UAT | Acceptance |
 |---|---|---|---|---|
-| A1 semantic color tokens | Add four additive tokens at current values so roles can evolve without visual change. | Generator `Resources/Colors.xaml`; preserve keys and merge order. | Recheck TD-003; no business contracts; strict builds/smoke and exact resource parity. Product owner confirms no visible change. | Exactly four additions, no removals or consumer changes, hosted baseline preserved. |
-| A2 brush role mapping | Map existing brushes to verified semantic tokens. | `Brushes.xaml`; dependent typography/control dictionaries. | Recheck TD-003 and visual/UAT limitations; compare shell, editor and readiness states. | Identical rendered values and no missing resource lookups. |
+| A1.1 semantic resource foundation | Add four additive compatibility tokens and map the three existing semantic brushes to them, preserving current resolved values. | Generator `Resources/Colors.xaml` and `Brushes.xaml`; preserve keys and merge order. | Recheck TD-003; no business contracts; strict builds/smoke and exact resource parity. No interactive UAT is mandatory because rendered consumers are unchanged. | Exactly four additions, exactly three mappings, no removals or consumer changes, hosted baseline preserved. **Implemented in F1.1.** |
+| A1.2 consumer migration | Incrementally replace remaining literal and imperative theme-sensitive consumers. | Targeted Generator views/code-behind; no Core changes. | Recheck TD-007 for settings surfaces and TD-009 for Importer boundary; Debug/Release and focused UI UAT. | No mixed palette, preserved keyboard/focus behavior and zero regression changes. |
 | A3 consumer migration | Incrementally replace literals and imperative theme-sensitive assignments. | Targeted Generator views/code-behind; no Core changes. | Recheck TD-007 for settings surfaces and TD-009 for Importer boundary; Debug/Release and focused UI UAT. | No mixed palette, preserved keyboard/focus behavior and zero regression changes. |
 | A4 alternative palette | Introduce one reviewed startup palette after role parity. | New Generator palette dictionary; no final palette chosen in F0. | Contrast and high-DPI UAT; no Importer assumption. | Product-owner visual approval, accessibility checks and rollback to Classic. |
 | A5 runtime switching | Swap complete palette for already-open windows only if required. | Resource replacement, window refresh strategy and preference validation. | Revisit settings debt and TD-007; interactive switch-twice test. | No stale brushes, persisted preference round-trip and no project/report changes. |
 | A6 theme preference persistence | Persist validated theme choice in application settings. | `ApplicationSettings` and store only after separate authorization. | Settings migration and isolated profile UAT; do not touch project JSON. | Missing/invalid values default safely and legacy settings remain readable. |
 | A7 workflow/layout refinement | Address specific source-supported clutter or discoverability findings. | Small named views only; no speculative shell rewrite. | Source finding plus interactive UAT at supported DPI; preserve all protected contracts. | Product owner approves tangible workflow improvement with regression evidence. |
 
-### Recommended first implementation slice
+### F1.1 implementation disposition
 
-Authorize **A1 semantic color tokens** first. It is additive, narrow, reversible, directly aligned with A0, preserves current values and consumers, and creates a verifiable foundation for later brush mapping. It is a recommendation only; F0 does not authorize implementation.
+F1.1 combines the previously proposed A1 token addition and A2 brush mapping into
+one additive, narrow and reversible semantic resource foundation. The four tokens
+are compatibility tokens, not final alternative-theme colors. Consumer migration,
+semantic action foregrounds, alternative palettes, runtime switching, preference
+persistence, shell/navigation work, dashboard implementation and basic website
+widgets remain separately authorized future slices. Runtime switching must be
+testable without persistence, and persistence requires its own acceptance criteria.
 
 ## Verification and limitations
 

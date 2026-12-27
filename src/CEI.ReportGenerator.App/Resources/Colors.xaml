@@ -25,4 +25,10 @@
     <Color x:Key="CeiWarningColor">#9D782C</Color>
     <Color x:Key="CeiErrorColor">#B24A3D</Color>
     <Color x:Key="CeiErrorTintColor">#F7E6E3</Color>
+
+    <!-- Compatibility semantic tokens; values intentionally match the Classic palette. -->
+    <Color x:Key="TextPrimaryColor">#FF58585A</Color>
+    <Color x:Key="TextSecondaryColor">#FF6E6E6E</Color>
+    <Color x:Key="ActionPrimaryColor">#FF5B8C9C</Color>
+    <Color x:Key="TextOnActionPrimaryColor">#FFFFFFFF</Color>
 </ResourceDictionary>

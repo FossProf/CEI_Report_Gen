@@ -2,10 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource CeiBackgroundColor}"/>
     <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource CeiPanelColor}"/>
-    <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource CeiCharcoalColor}"/>
-    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource CeiSupportingGrayColor}"/>
+    <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource TextPrimaryColor}"/>
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource TextSecondaryColor}"/>
     <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource CeiMutedTextColor}"/>
-    <SolidColorBrush x:Key="PrimaryAccentBrush" Color="{StaticResource CeiTealColor}"/>
+    <SolidColorBrush x:Key="PrimaryAccentBrush" Color="{StaticResource ActionPrimaryColor}"/>
     <SolidColorBrush x:Key="SecondaryAccentBrush" Color="{StaticResource CeiTealSecondaryColor}"/>
     <SolidColorBrush x:Key="PrimaryAccentDarkBrush" Color="{StaticResource CeiTealDarkColor}"/>
     <SolidColorBrush x:Key="PrimaryAccentDarkerBrush" Color="{StaticResource CeiTealDarkerColor}"/>
