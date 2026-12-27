@@ -47,6 +47,8 @@ The consolidated modernization closeout and release-readiness register is [M12.3
 ## Living technical debt
 
 [Technical Debt Register](TechnicalDebt.md) is the authoritative living register for unresolved limitations, verification gaps, documentation discrepancies and release requirements. Review it before every implementation slice.
+
+The feature-development foundation and current UI baseline are documented in [F0 Feature Modernization Baseline](Feature-Modernization-F0-Baseline.md). This is an assessment only; F1 and UI implementation remain separately authorized work.
 # Documentation authority
 
 Active entry points are the repository `README.md`, this index, `QuickStart.md`, `DevelopmentGuidelines.md`, `Architecture.md`, `DeveloperArchitecture.md`, `Deployment.md`, `ReleaseGuide.md`, and `ProjectStructure.md`. `Technical-Modernization-*.md` and `releases/*.md` are historical evidence unless explicitly identified as current. The M12.1/M12.2 records preserve deferred release gates; the synthetic advisory fixture is suspended.
