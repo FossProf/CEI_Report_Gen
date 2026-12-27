@@ -1,25 +1,25 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource CeiBackgroundColor}"/>
-    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource CeiPanelColor}"/>
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource SurfaceApplicationColor}"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfacePanelColor}"/>
     <SolidColorBrush x:Key="PrimaryTextBrush" Color="{StaticResource TextPrimaryColor}"/>
     <SolidColorBrush x:Key="SecondaryTextBrush" Color="{StaticResource TextSecondaryColor}"/>
-    <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource CeiMutedTextColor}"/>
+    <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource TextMutedColor}"/>
     <SolidColorBrush x:Key="PrimaryAccentBrush" Color="{StaticResource ActionPrimaryColor}"/>
-    <SolidColorBrush x:Key="SecondaryAccentBrush" Color="{StaticResource CeiTealSecondaryColor}"/>
-    <SolidColorBrush x:Key="PrimaryAccentDarkBrush" Color="{StaticResource CeiTealDarkColor}"/>
-    <SolidColorBrush x:Key="PrimaryAccentDarkerBrush" Color="{StaticResource CeiTealDarkerColor}"/>
+    <SolidColorBrush x:Key="SecondaryAccentBrush" Color="{StaticResource ActionSecondaryColor}"/>
+    <SolidColorBrush x:Key="PrimaryAccentDarkBrush" Color="{StaticResource ActionDarkColor}"/>
+    <SolidColorBrush x:Key="PrimaryAccentDarkerBrush" Color="{StaticResource ActionDarkerColor}"/>
     <SolidColorBrush x:Key="BrandGoldBrush" Color="{StaticResource CeiGoldColor}"/>
     <SolidColorBrush x:Key="GoldTintBrush" Color="{StaticResource CeiGoldTintColor}"/>
-    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource CeiBorderColor}"/>
-    <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource CeiSelectionColor}"/>
-    <SolidColorBrush x:Key="SelectionBorderBrush" Color="{StaticResource CeiSelectionBorderColor}"/>
-    <SolidColorBrush x:Key="HeaderBrush" Color="{StaticResource CeiHeaderTintColor}"/>
-    <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource CeiHoverColor}"/>
-    <SolidColorBrush x:Key="StatusReadyBrush" Color="{StaticResource CeiReadyColor}"/>
-    <SolidColorBrush x:Key="StatusWarningBrush" Color="{StaticResource CeiWarningColor}"/>
-    <SolidColorBrush x:Key="StatusErrorBrush" Color="{StaticResource CeiErrorColor}"/>
-    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource CeiErrorColor}"/>
-    <SolidColorBrush x:Key="DangerTintBrush" Color="{StaticResource CeiErrorTintColor}"/>
+    <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderGeneralColor}"/>
+    <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource InteractionSelectionColor}"/>
+    <SolidColorBrush x:Key="SelectionBorderBrush" Color="{StaticResource InteractionSelectionBorderColor}"/>
+    <SolidColorBrush x:Key="HeaderBrush" Color="{StaticResource SurfaceHeaderColor}"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="{StaticResource InteractionHoverColor}"/>
+    <SolidColorBrush x:Key="StatusReadyBrush" Color="{StaticResource StatusReadyColor}"/>
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="{StaticResource StatusWarningColor}"/>
+    <SolidColorBrush x:Key="StatusErrorBrush" Color="{StaticResource StatusErrorColor}"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource StatusErrorColor}"/>
+    <SolidColorBrush x:Key="DangerTintBrush" Color="{StaticResource StatusErrorTintColor}"/>
     <SolidColorBrush x:Key="WhiteBrush" Color="{StaticResource CeiWhiteColor}"/>
 </ResourceDictionary>

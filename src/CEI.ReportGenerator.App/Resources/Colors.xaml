@@ -31,4 +31,21 @@
     <Color x:Key="TextSecondaryColor">#FF6E6E6E</Color>
     <Color x:Key="ActionPrimaryColor">#FF5B8C9C</Color>
     <Color x:Key="TextOnActionPrimaryColor">#FFFFFFFF</Color>
+
+    <!-- Verified functional-role compatibility tokens; values match existing resources. -->
+    <Color x:Key="SurfaceApplicationColor">#FFF5F6F6</Color>
+    <Color x:Key="SurfacePanelColor">#FFFFFFFF</Color>
+    <Color x:Key="SurfaceHeaderColor">#FFEAF1F3</Color>
+    <Color x:Key="TextMutedColor">#FF6E6E6E</Color>
+    <Color x:Key="ActionSecondaryColor">#FF5C92A0</Color>
+    <Color x:Key="ActionDarkColor">#FF4F7A87</Color>
+    <Color x:Key="ActionDarkerColor">#FF436A75</Color>
+    <Color x:Key="InteractionHoverColor">#FFEDF4F5</Color>
+    <Color x:Key="InteractionSelectionColor">#FFDCEBED</Color>
+    <Color x:Key="InteractionSelectionBorderColor">#FF8DAEB7</Color>
+    <Color x:Key="BorderGeneralColor">#FFD7DADB</Color>
+    <Color x:Key="StatusReadyColor">#FF2F7D5A</Color>
+    <Color x:Key="StatusWarningColor">#FF9D782C</Color>
+    <Color x:Key="StatusErrorColor">#FFB24A3D</Color>
+    <Color x:Key="StatusErrorTintColor">#FFF7E6E3</Color>
 </ResourceDictionary>

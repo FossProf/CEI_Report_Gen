@@ -68,9 +68,9 @@ These are source-based findings, not claims of observed visual defects:
 
 Potential concerns requiring interactive UAT include high-DPI scaling, keyboard focus visibility, screen-reader order, calendar and ComboBox popup contrast, disabled states, text truncation, resize behavior and mixed palettes in already-open windows. Subjective preferences such as exact accent colors or navigation style are not defects and remain design decisions.
 
-## A0 comparison and A1 status
+## A0 comparison and F1 semantic-resource status
 
-A0 proposed an additive four-color semantic-token pilot using current resolved values and explicitly deferred consumer migration, theme selection, Importer changes and live switching. No A1 implementation was found in the current feature baseline: the proposed `TextPrimaryColor`, `TextSecondaryColor`, `ActionPrimaryColor` and `TextOnActionPrimaryColor` additions are absent, and no theme loader or palette selector exists. The current source still has the A0 resource structure, with the Importer remaining separate.
+A0 proposed an additive four-color semantic-token pilot using current resolved values and explicitly deferred consumer migration, theme selection, Importer changes and live switching. F1.1 implemented those four compatibility tokens and mapped three existing brushes without changing consumers. F1.2 expands the foundation with verified functional-role tokens and existing-brush mappings; no alternative palette, theme loader, palette selector or runtime switching exists. The Importer remains separate.
 
 The A0 historical audit's .NET 8, 51-section and 785-line observations are historical. Current modernization evidence is the .NET 10 source and hosted 118-section/2,756-assertion baseline.
 
@@ -129,26 +129,26 @@ external authentication and AI integration are not part of this slice.
 
 | Slice | Objective and benefit | Expected scope/dependencies | Debt, regression and UAT | Acceptance |
 |---|---|---|---|---|
-| A1.1 semantic resource foundation | Add four additive compatibility tokens and map the three existing semantic brushes to them, preserving current resolved values. | Generator `Resources/Colors.xaml` and `Brushes.xaml`; preserve keys and merge order. | Recheck TD-003; no business contracts; strict builds/smoke and exact resource parity. No interactive UAT is mandatory because rendered consumers are unchanged. | Exactly four additions, exactly three mappings, no removals or consumer changes, hosted baseline preserved. **Implemented in F1.1.** |
-| A1.2 consumer migration | Incrementally replace remaining literal and imperative theme-sensitive consumers. | Targeted Generator views/code-behind; no Core changes. | Recheck TD-007 for settings surfaces and TD-009 for Importer boundary; Debug/Release and focused UI UAT. | No mixed palette, preserved keyboard/focus behavior and zero regression changes. |
-| A3 consumer migration | Incrementally replace literals and imperative theme-sensitive assignments. | Targeted Generator views/code-behind; no Core changes. | Recheck TD-007 for settings surfaces and TD-009 for Importer boundary; Debug/Release and focused UI UAT. | No mixed palette, preserved keyboard/focus behavior and zero regression changes. |
-| A4 alternative palette | Introduce one reviewed startup palette after role parity. | New Generator palette dictionary; no final palette chosen in F0. | Contrast and high-DPI UAT; no Importer assumption. | Product-owner visual approval, accessibility checks and rollback to Classic. |
-| A5 runtime switching | Swap complete palette for already-open windows only if required. | Resource replacement, window refresh strategy and preference validation. | Revisit settings debt and TD-007; interactive switch-twice test. | No stale brushes, persisted preference round-trip and no project/report changes. |
-| A6 theme preference persistence | Persist validated theme choice in application settings. | `ApplicationSettings` and store only after separate authorization. | Settings migration and isolated profile UAT; do not touch project JSON. | Missing/invalid values default safely and legacy settings remain readable. |
-| A7 workflow/layout refinement | Address specific source-supported clutter or discoverability findings. | Small named views only; no speculative shell rewrite. | Source finding plus interactive UAT at supported DPI; preserve all protected contracts. | Product owner approves tangible workflow improvement with regression evidence. |
+| F1.1 semantic resource foundation | Add four additive compatibility tokens and map three existing semantic brushes. | Generator resource dictionaries; preserve keys and merge order. | Exact resource parity; no consumer migration or interactive UAT required. | Implemented in F1.1. |
+| F1.2 expanded semantic resource foundation | Add only verified functional-role tokens and map existing brushes without changing consumers. | Generator resource dictionaries; retain Classic values and fixed brand resources. | Source-level contrast assessment; no rendered-parity claim. | Implemented in F1.2. |
+| F1.3 consumer migration | Incrementally replace remaining literals and imperative theme-sensitive assignments. | Targeted Generator views/code-behind; no Core changes. | TD-007/TD-009 review, Debug/Release and focused UI UAT. | No mixed palette and zero regression changes. |
+| F1.4 shell, navigation and dashboard foundation | Establish future shell/navigation and dashboard registration boundaries; basic website shortcuts remain in F1. | Generator presentation only; no authenticated connectors. | Layout, keyboard, DPI and offline-state UAT. | Workflow approval and protected-contract evidence. |
+| F2.1 alternative palette | Introduce one reviewed alternative palette after role parity. | New Generator palette dictionary; no final palette chosen yet. | Contrast and high-DPI UAT. | Visual approval and rollback to Classic. |
+| F2.2 runtime theme switching | Switch complete palettes for open windows without requiring persistence. | Resource replacement and refresh strategy. | Interactive switch-twice test; no project/report changes. | No stale brushes and deterministic return to Classic. |
+| F2.3 theme preference persistence | Persist a validated theme choice in application settings. | `ApplicationSettings` after separate authorization. | Isolated-profile UAT; do not touch project JSON. | Invalid values default safely and legacy settings remain readable. |
 
-### F1.1 implementation disposition
+### F1.1/F1.2 implementation disposition
 
-F1.1 combines the previously proposed A1 token addition and A2 brush mapping into
-one additive, narrow and reversible semantic resource foundation. The four tokens
-are compatibility tokens, not final alternative-theme colors. Consumer migration,
-semantic action foregrounds, alternative palettes, runtime switching, preference
-persistence, shell/navigation work, dashboard implementation and basic website
-widgets remain separately authorized future slices. Runtime switching must be
-testable without persistence, and persistence requires its own acceptance criteria.
+F1.1 combined the previously proposed token addition and brush mapping into one
+additive, narrow and reversible foundation. F1.2 expands that foundation only for
+verified functional roles. These are compatibility tokens, not final alternative-
+theme colors. Consumer migration, alternative palettes, runtime switching,
+preference persistence, shell/navigation work, dashboard implementation and basic
+website widgets remain separately authorized future slices. Runtime switching must
+be testable without persistence, and persistence requires its own acceptance criteria.
 
 ## Verification and limitations
 
-Independently verified in this slice: repository identity, accepted source commit, current branch creation from the accepted commit, source inventory, current XAML/resource counts, settings paths from source, absence of A1 token keys, absence of DynamicResource references, and the existing technical-debt register. Historical A0 build/smoke results and product-owner UAT are reported evidence, not independently repeated here. No application was launched, no visual rendering, screen-reader, DPI or keyboard test was performed, and no native build was repeated due the established MSB4184 restriction.
+Independently verified in this slice: repository identity, accepted source commit, source inventory, current XAML/resource counts, semantic-resource status, absence of DynamicResource references, and the existing technical-debt register. Historical A0 build/smoke results and product-owner UAT are reported evidence, not independently repeated here. No application was launched, no visual rendering, screen-reader, DPI or keyboard test was performed, and no native build was repeated due the established MSB4184 restriction.
 
-The branch contains documentation only. Existing 12 locks, the artifact preservation manifest, `modernization/net10`, `main`, tags, release artifacts and TB1 artifacts remain unchanged. Hosted verification of this documentation commit is expected through the ordinary push workflow; no workflow changes are permitted.
+The branch contains F1.1/F1.2 resource and documentation changes only. Existing 12 locks (six normal and six win-x64), the artifact preservation manifest, `modernization/net10`, `main`, tags, release artifacts and TB1 artifacts remain unchanged. Hosted verification is required through the ordinary push workflow; no workflow changes are permitted.
