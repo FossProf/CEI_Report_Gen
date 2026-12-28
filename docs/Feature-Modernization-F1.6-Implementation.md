@@ -2,7 +2,7 @@
 
 ## Result
 
-**PARTIAL pending product-owner visual UAT.** The authorized implementation and automated regression verification pass. Product-owner acceptance is intentionally not claimed here.
+**PASS.** The authorized implementation, automated regression verification and product-owner visual UAT are accepted.
 
 F1.6 started from accepted F1.5 commit `3a523ce8c8be9e925ead4fd736c8c9bf40c90411` on `feature/application-modernization`. The implementation commit is `b2fe69e355301863176c4930cc52f3388174b557`.
 
@@ -34,7 +34,7 @@ TD-003, TD-007, TD-009 and TD-015 remain inherited/open. F1.6 adds TD-016 for sy
 
 ## Product-owner visual UAT
 
-Record **PASS / FAIL / NOT TESTED** in an isolated synthetic profile: application launches visibly; Overview opens; no unexpected dialogs; menus remain available; Recent Projects, Recent Reports and Quick Actions render; headers/spacing and F1.5 appearance remain consistent; project opening/removal; report opening; New Project; Open Project; Application Settings; empty states; ProjectWindow; Reports and Search workspaces; minimum/default/maximized sizes; no clipping; keyboard traversal; visible focus; shortcuts; return from ProjectWindow and ReportEditorWindow; repeated refresh does not duplicate frames; clean shutdown.
+Product-owner review in the isolated synthetic profile was accepted. The checklist passed for visible startup, Overview and all three frames, preserved F1.5 appearance, project/report actions, Quick Actions, empty states, existing workspaces, sizing, clipping, keyboard/focus behavior, shortcuts, refresh lifecycle and clean shutdown.
 
 ## Artifacts, rollback and next slice
 
