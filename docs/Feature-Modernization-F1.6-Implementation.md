@@ -4,7 +4,7 @@
 
 **PARTIAL pending product-owner visual UAT.** The authorized implementation and automated regression verification pass. Product-owner acceptance is intentionally not claimed here.
 
-F1.6 started from accepted F1.5 commit `3a523ce8c8be9e925ead4fd736c8c9bf40c90411` on `feature/application-modernization`. The implementation commit is `ba52198ffb9cdc641165b8a58d993612df2801b7`.
+F1.6 started from accepted F1.5 commit `3a523ce8c8be9e925ead4fd736c8c9bf40c90411` on `feature/application-modernization`. The implementation commit is `b2fe69e355301863176c4930cc52f3388174b557`.
 
 ## Changed files
 
