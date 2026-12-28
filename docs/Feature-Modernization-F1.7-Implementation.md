@@ -12,7 +12,7 @@ Overview is the default tab and its existing frame instances and layout remain i
 
 ## Verification
 
-`WorkspaceNavigationChecks` uses the shared `CompatibilityChecks.Assert` counter to verify unique literal IDs, display names, default/valid/invalid/repeated activation, switching, reserved classification and Overview content identity. Existing frame identities and placements remain covered by prior regression checks. Exact Debug/Release totals and hosted results are recorded after execution.
+`WorkspaceNavigationChecks` uses the shared `CompatibilityChecks.Assert` counter to verify unique literal IDs, display names, default/valid/invalid/repeated activation, switching, reserved classification and Overview content identity. Existing frame identities and placements remain covered by prior regression checks. Release smoke passed with `2,824` assertions (`121` baseline sections plus the new navigation coverage). The local strict Debug build remains blocked by the already-running SPINgen process holding the Debug Core DLL; it was not terminated. Hosted Build 144 was in progress at handoff.
 
 ## Limitations and UAT
 
