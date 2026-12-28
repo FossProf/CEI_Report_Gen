@@ -17,11 +17,11 @@ SPINgen is progressively moving toward one application shell containing multiple
 
 ## Identity and layout contracts
 
-Built-in identifiers are stable, nonlocalized and not index-based: `overview.recentProjects`, `overview.recentReports`, and `overview.quickActions`. The workspace identifier is `overview`. The logical grid has twelve equal columns, content-driven rows, device-independent WPF units and consistent frame spacing. Placements require known unique frame IDs, nonnegative coordinates, positive spans, minimum spans, in-bounds columns and non-overlapping occupied cells. Invalid layouts deterministically recover to the built-in default.
+Built-in identifiers are stable, nonlocalized and not index-based: `overview.recentProjects`, `overview.recentReports`, and `overview.quickActions`. The workspace identifier is `overview`. The logical grid has twelve equal columns, content-driven rows, device-independent WPF units and consistent frame spacing. Placements require known unique frame IDs, nonnegative coordinates, positive spans, minimum spans, in-bounds columns and non-overlapping occupied cells. The validator bounds workspaces to 64 columns, 256 rows and 4,096 occupied cells, using 64-bit extent arithmetic. Invalid requested layouts recover only to a separately validated default; invalid definitions/defaults return a diagnostic and do not alter the existing host layout.
 
 ## Content lifetime and communication
 
-`MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` wraps those same controls; it does not recreate them during refresh and never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
+`MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` keeps a stable frame-instance map, reuses unchanged `WorkbenchFrame` and content instances during repeated application, updates only grid properties for moves, accepts explicit content replacement, and drops removed identities from its active map. It rejects duplicate ownership and preserves the previous valid layout when a candidate application fails. The host never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
 
 ## Future contracts
 

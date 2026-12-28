@@ -34,21 +34,12 @@ public partial class MainWindow : Window
         _quickActionsFrame.OpenProjectRequested += (_, _) => OpenProject();
         _quickActionsFrame.SettingsRequested += (_, _) => OpenApplicationSettings();
 
-        var definitions = new[]
-        {
-            new FrameDefinition("overview.recentProjects", "Recent Projects", 6, 1, new FramePlacement("overview.recentProjects", 0, 0, 6, 1)),
-            new FrameDefinition("overview.recentReports", "Recent Reports", 6, 1, new FramePlacement("overview.recentReports", 6, 0, 6, 1)),
-            new FrameDefinition("overview.quickActions", "Quick Actions", 12, 1, new FramePlacement("overview.quickActions", 0, 1, 12, 1))
-        };
-        var workspace = new WorkspaceDefinition(
-            "overview",
-            definitions,
-            definitions.Select(frame => frame.DefaultPlacement).ToArray());
+        var workspace = OverviewWorkspaceDefinition.Create();
         OverviewWorkbench.ApplyLayout(workspace, new Dictionary<string, UIElement>
         {
-            ["overview.recentProjects"] = _recentProjectsFrame,
-            ["overview.recentReports"] = _recentReportsFrame,
-            ["overview.quickActions"] = _quickActionsFrame
+            [OverviewWorkspaceDefinition.RecentProjectsFrameId] = _recentProjectsFrame,
+            [OverviewWorkspaceDefinition.RecentReportsFrameId] = _recentReportsFrame,
+            [OverviewWorkspaceDefinition.QuickActionsFrameId] = _quickActionsFrame
         });
     }
 

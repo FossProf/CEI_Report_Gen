@@ -14,4 +14,11 @@ public partial class WorkbenchFrame : UserControl
     }
 
     public string FrameId { get; }
+
+    public UIElement ContentInstance => (UIElement)ContentPresenter.Content;
+
+    public void UpdateContent(UIElement content)
+    {
+        ContentPresenter.Content = content;
+    }
 }

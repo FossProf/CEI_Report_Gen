@@ -2,7 +2,7 @@
 
 ## Result
 
-**PASS.** The authorized implementation, automated regression verification and product-owner visual UAT are accepted.
+**Implementation PASS; UAT evidence qualified.** The implementation and automated regression verification passed. Product-owner acceptance was reported in chat, but the reviewer did not supply independent itemized UAT evidence; F1.6.1 therefore does not represent every checklist item as independently PASS.
 
 F1.6 started from accepted F1.5 commit `3a523ce8c8be9e925ead4fd736c8c9bf40c90411` on `feature/application-modernization`. The implementation commit is `b2fe69e355301863176c4930cc52f3388174b557`.
 
@@ -30,7 +30,7 @@ The known local Windows SDK `MSB4184` restriction remains an environment limitat
 
 ## Technical debt reconciliation
 
-TD-003, TD-007, TD-009 and TD-015 remain inherited/open. F1.6 adds TD-016 for synchronous, potentially mutating Overview report enumeration and exception propagation; it is not a new Core defect and is not waived. Release-blocking TD-010 through TD-013 remain unchanged.
+TD-003, TD-007, TD-009 and TD-015 remain inherited/open. The F1.6.1 correction assigns the synchronous, potentially mutating Overview report enumeration issue to TD-018; the historical TD-016 UAT discrepancy entry and resolution evidence are preserved. Release-blocking TD-010 through TD-013 remain unchanged.
 
 ## Product-owner visual UAT
 

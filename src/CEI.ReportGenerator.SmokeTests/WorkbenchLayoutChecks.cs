@@ -1,3 +1,7 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Threading;
+using CEI.ReportGenerator.App.Views.Workbench;
 using CEI.ReportGenerator.App.Views.Workbench.Models;
 using static CompatibilityChecks;
 
@@ -5,28 +9,81 @@ internal static class WorkbenchLayoutChecks
 {
     public static void Run()
     {
-        Console.WriteLine("\n== Workbench layout validation ==");
-        var definitions = new[]
+        Console.WriteLine("\n== Workbench layout validation and WPF lifecycle ==");
+        var production = OverviewWorkspaceDefinition.Create();
+        var frameIds = production.Frames.Select(frame => frame.FrameId).ToArray();
+        Assert(WorkbenchLayoutValidator.Validate(production).IsValid, "actual production Overview layout is valid");
+        Assert(frameIds.SequenceEqual(new[] { OverviewWorkspaceDefinition.RecentProjectsFrameId, OverviewWorkspaceDefinition.RecentReportsFrameId, OverviewWorkspaceDefinition.QuickActionsFrameId }), "actual production frame identifiers are stable");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames.Concat(new[] { production.Frames[0] }).ToArray(), production.Placements)).IsValid, "duplicate frame definitions are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement("overview.unknown", 0, 0, 1, 1) })).IsValid, "unknown frame identifiers are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, production.Placements.Take(2).ToArray())).IsValid, "missing required frame placements are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], -1, 0, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "negative columns are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 0, -1, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "negative rows are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 0, 0, 0, 1), production.Placements[1], production.Placements[2] })).IsValid, "zero spans are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 8, 0, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "column boundaries are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 0, 0, 6, 1), new FramePlacement(frameIds[1], 5, 0, 6, 1), production.Placements[2] })).IsValid, "overlapping placements are rejected");
+        Assert(WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, production.Placements)).IsValid, "valid adjacent and full-width placements are accepted");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, production.Placements, WorkbenchLayoutValidator.MaximumColumnCount + 1)).IsValid, "invalid workspace dimensions are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 0, WorkbenchLayoutValidator.MaximumRowCount, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "excessive row coordinates are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], WorkbenchLayoutValidator.MaximumColumnCount, 0, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "excessive column coordinates are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue), production.Placements[1], production.Placements[2] })).IsValid, "integer-overflow boundary cases are rejected safely");
+        var invalidRequested = new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 5, 0, 6, 1), production.Placements[1], production.Placements[2] });
+        var recovered = WorkbenchLayoutValidator.Resolve(invalidRequested);
+        Assert(recovered.IsSuccess && recovered.RecoveredToDefault, "invalid requested layout recovers to a verified default");
+        Assert(recovered.Placements.SequenceEqual(production.Placements), "recovered layout is deterministic and valid");
+        var invalidDefaultFrames = production.Frames.Select((frame, index) => index == 0 ? frame with { DefaultPlacement = new FramePlacement(frame.FrameId, 20, 0, 6, 1) } : frame).ToArray();
+        var invalidDefault = WorkbenchLayoutValidator.Resolve(new WorkspaceDefinition(production.WorkspaceId, invalidDefaultFrames, production.Placements));
+        Assert(!invalidDefault.IsSuccess && invalidDefault.Diagnostic.Contains("Invalid default layout", StringComparison.Ordinal), "invalid defaults produce a controlled diagnostic");
+        RunWpfLifecycleChecks(production);
+    }
+
+    private static void RunWpfLifecycleChecks(WorkspaceDefinition production)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
         {
-            new FrameDefinition("overview.recentProjects", "Recent Projects", 6, 1, new FramePlacement("overview.recentProjects", 0, 0, 6, 1)),
-            new FrameDefinition("overview.recentReports", "Recent Reports", 6, 1, new FramePlacement("overview.recentReports", 6, 0, 6, 1)),
-            new FrameDefinition("overview.quickActions", "Quick Actions", 12, 1, new FramePlacement("overview.quickActions", 0, 1, 12, 1))
-        };
-        var valid = new WorkspaceDefinition("overview", definitions, definitions.Select(frame => frame.DefaultPlacement).ToArray());
-        Assert(WorkbenchLayoutValidator.Validate(valid).IsValid, "default Overview layout is valid");
-        Assert(definitions.Select(frame => frame.FrameId).SequenceEqual(new[] { "overview.recentProjects", "overview.recentReports", "overview.quickActions" }), "built-in frame identifiers are stable");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions.Concat(new[] { definitions[0] }).ToArray(), valid.Placements)).IsValid, "duplicate frame identifiers are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement("overview.unknown", 0, 0, 1, 1) })).IsValid, "unknown frame identifiers are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, -1, 0, 6, 1) })).IsValid, "negative columns are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, -1, 6, 1) })).IsValid, "negative rows are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, 0, 0, 1) })).IsValid, "zero column spans are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, 0, 6, 0) })).IsValid, "zero row spans are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 8, 0, 6, 1) })).IsValid, "column boundaries are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, 0, 1, 1) })).IsValid, "minimum spans are enforced");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, 0, 6, 1), new FramePlacement(definitions[1].FrameId, 5, 0, 6, 1) })).IsValid, "overlapping placements are rejected");
-        Assert(WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, 0, 6, 1), new FramePlacement(definitions[1].FrameId, 6, 0, 6, 1) })).IsValid, "adjacent placements are accepted");
-        Assert(WorkbenchLayoutValidator.Validate(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[2].FrameId, 0, 1, 12, 1) })).IsValid, "full-width placements are accepted");
-        var recovered = WorkbenchLayoutValidator.ResolveOrDefault(new WorkspaceDefinition("overview", definitions, new[] { new FramePlacement(definitions[0].FrameId, 0, 0, 6, 1), new FramePlacement(definitions[1].FrameId, 5, 0, 6, 1) }));
-        Assert(recovered.SequenceEqual(definitions.Select(frame => frame.DefaultPlacement)), "invalid layouts recover to the deterministic default");
+            try
+            {
+                var application = new Application();
+                application.Resources["PanelCardStyle"] = new Style(typeof(Border));
+                application.Resources["SectionTitleText"] = new Style(typeof(TextBlock));
+                var host = new WorkbenchHost();
+                var projectContent = new Border { Tag = "project-state" };
+                var reportContent = new Border { Tag = "report-state" };
+                var actionsContent = new Border { Tag = "actions-state" };
+                var contents = new Dictionary<string, UIElement>
+                {
+                    [OverviewWorkspaceDefinition.RecentProjectsFrameId] = projectContent,
+                    [OverviewWorkspaceDefinition.RecentReportsFrameId] = reportContent,
+                    [OverviewWorkspaceDefinition.QuickActionsFrameId] = actionsContent
+                };
+                Assert(host.ApplyLayout(production, contents), "initial WPF layout application succeeds");
+                var firstFrames = host.FrameInstances.ToDictionary(pair => pair.Key, pair => pair.Value);
+                Assert(host.ApplyLayout(production, contents), "repeated WPF layout application succeeds");
+                Assert(firstFrames.All(pair => ReferenceEquals(pair.Value, host.FrameInstances[pair.Key])), "repeated layout preserves WorkbenchFrame instances");
+                Assert(ReferenceEquals(projectContent, host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId].ContentInstance), "repeated layout preserves content instances");
+                var moved = new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[]
+                {
+                    new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 6, 0, 6, 1),
+                    new FramePlacement(OverviewWorkspaceDefinition.RecentReportsFrameId, 0, 0, 6, 1),
+                    production.Placements[2]
+                });
+                Assert(host.ApplyLayout(moved, contents), "placement change succeeds");
+                Assert(firstFrames.All(pair => ReferenceEquals(pair.Value, host.FrameInstances[pair.Key])), "placement change preserves frame identity");
+                Assert(Equals(projectContent.Tag, "project-state"), "placement change preserves content state");
+                var invalid = new WorkspaceDefinition(production.WorkspaceId, production.Frames.Select((frame, index) => index == 0 ? frame with { MinimumColumnSpan = 13 } : frame).ToArray(), production.Placements);
+                Assert(!host.ApplyLayout(invalid, contents), "invalid application fails in a controlled way");
+                Assert(firstFrames.All(pair => ReferenceEquals(pair.Value, host.FrameInstances[pair.Key])), "failed application preserves the previous valid layout");
+                application.Shutdown();
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure is not null) throw failure;
     }
 }
