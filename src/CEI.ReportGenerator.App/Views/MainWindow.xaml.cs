@@ -4,12 +4,17 @@ using System.Windows.Input;
 using CEI.ReportGenerator.Core;
 using CEI.ReportGenerator.Core.Models;
 using CEI.ReportGenerator.Core.Services;
+using CEI.ReportGenerator.App.Views.Workbench.Frames;
+using CEI.ReportGenerator.App.Views.Workbench.Models;
 using Microsoft.Win32;
 
 namespace CEI.ReportGenerator.App.Views;
 
 public partial class MainWindow : Window
 {
+    private readonly RecentProjectsFrame _recentProjectsFrame = new();
+    private readonly RecentReportsFrame _recentReportsFrame = new();
+    private readonly QuickActionsFrame _quickActionsFrame = new();
     private List<RecentProjectEntry> _recentProjects = new();
     private List<OverviewReportItem> _recentReports = new();
     private bool _startupReopenAttempted;
@@ -17,6 +22,34 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ConfigureOverviewWorkbench();
+    }
+
+    private void ConfigureOverviewWorkbench()
+    {
+        _recentProjectsFrame.ProjectOpenRequested += (_, entry) => OpenProjectFolder(entry.FolderPath);
+        _recentProjectsFrame.ProjectRemoveRequested += (_, entry) => RemoveRecentProject(entry);
+        _recentReportsFrame.ReportOpenRequested += (_, item) => OpenReport(item);
+        _quickActionsFrame.NewProjectRequested += (_, _) => CreateNewProject();
+        _quickActionsFrame.OpenProjectRequested += (_, _) => OpenProject();
+        _quickActionsFrame.SettingsRequested += (_, _) => OpenApplicationSettings();
+
+        var definitions = new[]
+        {
+            new FrameDefinition("overview.recentProjects", "Recent Projects", 6, 1, new FramePlacement("overview.recentProjects", 0, 0, 6, 1)),
+            new FrameDefinition("overview.recentReports", "Recent Reports", 6, 1, new FramePlacement("overview.recentReports", 6, 0, 6, 1)),
+            new FrameDefinition("overview.quickActions", "Quick Actions", 12, 1, new FramePlacement("overview.quickActions", 0, 1, 12, 1))
+        };
+        var workspace = new WorkspaceDefinition(
+            "overview",
+            definitions,
+            definitions.Select(frame => frame.DefaultPlacement).ToArray());
+        OverviewWorkbench.ApplyLayout(workspace, new Dictionary<string, UIElement>
+        {
+            ["overview.recentProjects"] = _recentProjectsFrame,
+            ["overview.recentReports"] = _recentReportsFrame,
+            ["overview.quickActions"] = _quickActionsFrame
+        });
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -51,7 +84,7 @@ public partial class MainWindow : Window
     private void RefreshRecentProjects()
     {
         _recentProjects = RecentProjectStore.Load(App.CurrentApp.Settings.RecentProjectLimit);
-        RecentList.ItemsSource = _recentProjects;
+        _recentProjectsFrame.SetItems(_recentProjects);
         RefreshOverviewWidgets();
         BuildRecentProjectsMenu();
     }
@@ -84,18 +117,13 @@ public partial class MainWindow : Window
 
     private void RefreshOverviewWidgets()
     {
-        NoRecentProjectsText.Visibility = _recentProjects.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RecentList.Visibility = _recentProjects.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-
         _recentReports = _recentProjects
             .SelectMany(entry => LoadOverviewReports(entry))
             .OrderByDescending(item => item.Date)
             .ThenByDescending(item => item.ReportNumber)
             .Take(5)
             .ToList();
-        RecentReportsList.ItemsSource = _recentReports;
-        NoRecentReportsText.Visibility = _recentReports.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RecentReportsList.Visibility = _recentReports.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _recentReportsFrame.SetItems(_recentReports);
     }
 
     private static IEnumerable<OverviewReportItem> LoadOverviewReports(RecentProjectEntry entry)
@@ -115,34 +143,23 @@ public partial class MainWindow : Window
             $"Report {ProjectLayout.FormatReportNumber(report.Number)} · {report.Date:MMMM d, yyyy} · {(report.Status == ReportStatus.Final ? "Final" : "Draft")}"));
     }
 
-    private void RecentList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    private void OpenReport(OverviewReportItem item)
     {
-        OpenSelectedRecentProject();
-    }
-
-    private void RecentReportsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (RecentReportsList.SelectedItem is OverviewReportItem item)
+        var project = ProjectStore.Load(item.ProjectFolderPath);
+        if (project is null)
         {
-            var project = ProjectStore.Load(item.ProjectFolderPath);
-            if (project is null)
-            {
-                return;
-            }
-
-            var report = ReportStore.LoadReport(project, item.ReportNumber);
-            if (report is null)
-            {
-                return;
-            }
-
-            var window = new ReportEditorWindow(project, report, isNew: false)
-            {
-                Owner = this
-            };
-            window.ShowDialog();
-            RefreshOverviewWidgets();
+            return;
         }
+
+        var report = ReportStore.LoadReport(project, item.ReportNumber);
+        if (report is null)
+        {
+            return;
+        }
+
+        var window = new ReportEditorWindow(project, report, isNew: false) { Owner = this };
+        window.ShowDialog();
+        RefreshOverviewWidgets();
     }
 
     private void RemoveRecentItem_Click(object sender, RoutedEventArgs e)
@@ -151,16 +168,6 @@ public partial class MainWindow : Window
         {
             RemoveRecentProject(entry);
         }
-    }
-
-    private void NewProjectButton_Click(object sender, RoutedEventArgs e)
-    {
-        CreateNewProject();
-    }
-
-    private void OpenProjectButton_Click(object sender, RoutedEventArgs e)
-    {
-        OpenProject();
     }
 
     private void NewProjectMenuItem_Click(object sender, RoutedEventArgs e)
@@ -223,14 +230,6 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true)
         {
             OpenProjectFolder(dialog.FolderName);
-        }
-    }
-
-    private void OpenSelectedRecentProject()
-    {
-        if (RecentList.SelectedItem is RecentProjectEntry entry)
-        {
-            OpenProjectFolder(entry.FolderPath);
         }
     }
 
@@ -309,10 +308,4 @@ public partial class MainWindow : Window
         }
     }
 
-    private sealed record OverviewReportItem(
-        string ProjectName,
-        string ProjectFolderPath,
-        int ReportNumber,
-        DateTime Date,
-        string Summary);
 }

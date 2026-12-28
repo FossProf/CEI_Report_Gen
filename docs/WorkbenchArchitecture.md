@@ -1,0 +1,32 @@
+# SPINgen Workbench Architecture
+
+## Approved vision
+
+SPINgen is progressively moving toward one application shell containing multiple workspaces and reusable, independently identified frames. F1.6 establishes only the Overview workspace host; tabs, editing, persistence, profiles, themes and additional workspaces remain separately authorized work.
+
+## Boundaries
+
+- **Application shell:** `MainWindow` owns menus, startup, navigation and service calls.
+- **Workspace:** `WorkspaceDefinition` names a workspace and its frame membership.
+- **Frame host:** `WorkbenchHost` validates and arranges frames; it does not load domain data.
+- **Frame container:** `WorkbenchFrame` supplies the shared border, header and content region.
+- **Frame definition:** `FrameDefinition` contains stable identity and presentation metadata.
+- **Placement:** `FramePlacement` uses zero-based integer grid coordinates and spans.
+- **Content:** the three Overview controls render data and raise typed presentation events.
+- **Services/domain:** existing stores remain owned and called by `MainWindow`.
+
+## Identity and layout contracts
+
+Built-in identifiers are stable, nonlocalized and not index-based: `overview.recentProjects`, `overview.recentReports`, and `overview.quickActions`. The workspace identifier is `overview`. The logical grid has twelve equal columns, content-driven rows, device-independent WPF units and consistent frame spacing. Placements require known unique frame IDs, nonnegative coordinates, positive spans, minimum spans, in-bounds columns and non-overlapping occupied cells. Invalid layouts deterministically recover to the built-in default.
+
+## Content lifetime and communication
+
+`MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` wraps those same controls; it does not recreate them during refresh and never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
+
+## Future contracts
+
+Normal mode keeps frames locked and interactive. A future Layout Edit Mode may expose drag/resize handles, grid feedback and save/cancel operations, but must operate only on presentation state. Future user-specific, versioned layout profiles must be stored separately from application settings, project JSON and report records. Unknown frames and invalid placements must recover to defaults.
+
+## Migration strategy and deferrals
+
+F1.6 migrates only Recent Projects, Recent Reports and Quick Actions. ProjectWindow, ReportEditorWindow, Historical Importer and all other standalone windows remain unchanged. F1.7 is reserved for shell and workspace navigation; F1.8/F1.9 for layout editing, resizing and collision management; F1.10/F1.11 for layout persistence and named profiles. No dependency, plugin, MVVM, service locator or docking framework was introduced.

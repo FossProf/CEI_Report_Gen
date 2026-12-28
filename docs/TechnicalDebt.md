@@ -10,6 +10,16 @@ Issue fields use these statuses: **OPEN**, **DEFERRED**, **BLOCKED**, **IN PROGR
 
 ## Issue register
 
+### TD-016 — Overview report refresh is synchronous and potentially mutating
+
+- **Category / origin:** Startup safety assessment; F1.6.
+- **Evidence:** `MainWindow.RefreshOverviewWidgets` calls `ReportStore.LoadAllReports`; `LoadAllReports` calls `CleanupAbandonedDeleteFolders` before enumeration.
+- **Affected components:** Overview startup and refresh, recent-project report summary.
+- **Description / impact:** Refresh can perform abandoned-folder cleanup and can propagate a project, directory or JSON exception through the aggregate refresh, delaying or preventing later frame rendering. The behavior predates F1.6 and was not expanded.
+- **Priority / status / release gate:** MEDIUM / OPEN / not automatically release-blocking.
+- **Resolution / criteria:** Approve a narrow per-project safe-read boundary and/or a non-mutating report-summary API, with explicit error presentation and regression coverage.
+- **Authority / resolution:** Technical owner; unresolved.
+
 ### TD-001 — Incomplete synthetic native advisory verification
 
 - **Category / origin:** Incomplete security verification; M11.5.2b.

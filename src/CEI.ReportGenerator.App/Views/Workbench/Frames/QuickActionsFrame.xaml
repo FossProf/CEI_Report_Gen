@@ -1,0 +1,9 @@
+<UserControl x:Class="CEI.ReportGenerator.App.Views.Workbench.Frames.QuickActionsFrame"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <Button x:Name="NewProjectButton" Style="{StaticResource PrimaryButton}" Click="NewProjectButton_Click" Margin="0,0,0,6"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconPlusCircleGeometry}" Style="{StaticResource SmallIconPath}" Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Margin="0,0,6,0"/><TextBlock Text="New Project..."/></StackPanel></Button>
+        <Button x:Name="OpenProjectButton" Style="{StaticResource SecondaryButton}" Click="OpenProjectButton_Click" Margin="0,0,0,6"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconFolder2OpenGeometry}" Style="{StaticResource SmallIconPath}" Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Margin="0,0,6,0"/><TextBlock Text="Open Project..."/></StackPanel></Button>
+        <Button Style="{StaticResource SecondaryButton}" Click="ApplicationSettingsButton_Click">Application Settings...</Button>
+    </StackPanel>
+</UserControl>

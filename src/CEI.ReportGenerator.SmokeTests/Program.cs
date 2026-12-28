@@ -45,6 +45,7 @@ try
 
     Console.WriteLine("\n== Recent project store isolation coverage ==");
     RecentProjectStoreChecks.Run(workspace);
+    WorkbenchLayoutChecks.Run();
 
     Console.WriteLine("\n== Application settings ==");
     var settingsTestRoot = Path.Combine(workspace, "settings-tests");
