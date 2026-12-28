@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly RecentReportsFrame _recentReportsFrame = new();
     private readonly QuickActionsFrame _quickActionsFrame = new();
     private readonly OverviewRefreshCoordinator _overviewRefreshCoordinator = new();
+    private readonly WorkspaceNavigator _workspaceNavigator = new(WorkspaceRegistry.CreateDefault());
     private List<RecentProjectEntry> _recentProjects = new();
     private List<OverviewReportItem> _recentReports = new();
     private bool _startupReopenAttempted;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         ConfigureOverviewWorkbench();
+        ConfigureWorkspaceNavigation();
     }
 
     private void ConfigureOverviewWorkbench()
@@ -49,6 +51,51 @@ public partial class MainWindow : Window
             [OverviewWorkspaceDefinition.QuickActionsFrameId] = _quickActionsFrame
         });
     }
+
+    private void ConfigureWorkspaceNavigation()
+    {
+        var definitions = _workspaceNavigator.Definitions.ToArray();
+        if (WorkspaceTabs.Items.Count != definitions.Length)
+        {
+            throw new InvalidOperationException("Workspace registration does not match the shell navigation region.");
+        }
+
+        for (var index = 0; index < definitions.Length; index++)
+        {
+            if (WorkspaceTabs.Items[index] is not TabItem tab || !string.Equals(tab.Tag as string, definitions[index].Id, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("Workspace tab identity does not match its registered workspace.");
+            }
+
+            tab.Header = definitions[index].DisplayName;
+            if (definitions[index].IsReserved)
+            {
+                tab.Content = new ReservedWorkspaceView(definitions[index].DisplayName);
+            }
+        }
+
+        WorkspaceTabs.SelectedIndex = 0;
+        UpdateWorkspaceStatus();
+    }
+
+    private void WorkspaceTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.Source != WorkspaceTabs || WorkspaceTabs.SelectedItem is not TabItem tab || tab.Tag is not string workspaceId)
+        {
+            return;
+        }
+
+        if (!_workspaceNavigator.Activate(workspaceId))
+        {
+            WorkspaceTabs.SelectedItem = OverviewTab;
+            return;
+        }
+
+        UpdateWorkspaceStatus();
+    }
+
+    private void UpdateWorkspaceStatus()
+        => WorkspaceStatus.Text = $"Workspace: {_workspaceNavigator.Definitions.First(definition => definition.Id == _workspaceNavigator.ActiveWorkspaceId).DisplayName}";
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {

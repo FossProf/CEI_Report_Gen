@@ -2,7 +2,7 @@
 
 ## Approved vision
 
-SPINgen is progressively moving toward one application shell containing multiple workspaces and reusable, independently identified frames. F1.6 establishes only the Overview workspace host; tabs, editing, persistence, profiles, themes and additional workspaces remain separately authorized work.
+SPINgen uses one application shell containing multiple workspaces and reusable, independently identified frames. F1.7 adds native TabControl navigation and reserves four future workspaces; layout editing, persistence, profiles, themes and additional workspace functionality remain separately authorized work.
 
 ## Boundaries
 
@@ -14,6 +14,7 @@ SPINgen is progressively moving toward one application shell containing multiple
 - **Placement:** `FramePlacement` uses zero-based integer grid coordinates and spans.
 - **Content:** the three Overview controls render data and raise typed presentation events.
 - **Services/domain:** existing stores remain owned and called by `MainWindow`. Overview recent-report cards use the read-only `ReportStore.LoadReportSummaries` path; operational report loading remains separate.
+- **Workspace navigation:** `WorkspaceRegistry` owns stable identity/display-name definitions and `WorkspaceNavigator` validates active workspace selection. Reserved workspace views are presentation-only placeholders.
 
 ## Identity and layout contracts
 
@@ -23,7 +24,7 @@ Built-in identifiers are stable, nonlocalized and not index-based: `overview.rec
 
 `MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` stages candidate frames and validates ownership before committing. It keeps a stable frame-instance map, reuses unchanged `WorkbenchFrame` and content instances during repeated application, updates only grid properties for moves, accepts explicit content replacement, and drops removed identities from its active map. It rejects duplicate/external ownership and rolls back the prior frame/content/grid snapshot when a commit exception occurs. The host never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
 
-Overview report summaries are loaded asynchronously after the recent-project snapshot is rendered. A bounded coordinator permits one active enumeration and one latest pending request; superseded work is cancelled cooperatively and obsolete results cannot publish. Storage failures are isolated per project and represented as partial/unavailable presentation state. Cancellation cannot interrupt a filesystem call already in progress, so the result is discarded at the next cancellation boundary. Recent-project preference loading remains synchronous and may prune invalid entries.
+Overview report summaries are loaded asynchronously after the recent-project snapshot is rendered. A bounded coordinator permits one active enumeration and one latest pending request; superseded work is cancelled cooperatively and obsolete results cannot publish. Workspace switching does not create duplicate frames or trigger a refresh; an in-flight refresh may complete while Overview is inactive and is still generation-checked before publication. Storage failures are isolated per project and represented as partial/unavailable presentation state. Cancellation cannot interrupt a filesystem call already in progress, so the result is discarded at the next cancellation boundary. Recent-project preference loading remains synchronous and may prune invalid entries.
 
 ## Future contracts
 

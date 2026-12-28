@@ -46,6 +46,7 @@ try
     Console.WriteLine("\n== Overview summary and refresh lifecycle coverage ==");
     ReportSummaryChecks.Run(workspace);
     OverviewRefreshCoordinatorChecks.Run();
+    WorkspaceNavigationChecks.Run();
     Console.WriteLine("\n== Recent project store isolation coverage ==");
     RecentProjectStoreChecks.Run(workspace);
     WorkbenchLayoutChecks.Run();

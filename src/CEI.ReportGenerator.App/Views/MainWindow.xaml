@@ -22,17 +22,29 @@
             <MenuItem Header="_Help"><MenuItem Header="_About" Click="AboutMenuItem_Click"><MenuItem.Icon><Path Data="{StaticResource IconInfoCircleGeometry}" Style="{StaticResource SmallIconPath}" Fill="{StaticResource PrimaryAccentBrush}"/></MenuItem.Icon></MenuItem></MenuItem>
         </Menu>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid Margin="16">
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <Border Grid.Row="0" Style="{StaticResource SectionDividerStyle}" Padding="0,0,0,12">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconSpeedometer2Geometry}" Style="{StaticResource SectionIconPath}"/><TextBlock Text="Overview" Style="{StaticResource AppTitleText}"/></StackPanel>
-                        <TextBlock Text="Your projects, reports and common actions in one place." Style="{StaticResource SecondaryText}" Margin="0,6,0,0"/>
-                    </StackPanel>
-                </Border>
-                <workbench:WorkbenchHost x:Name="OverviewWorkbench" Grid.Row="1" Margin="0,12,0,0"/>
-            </Grid>
-        </ScrollViewer>
+        <Grid Margin="16">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <TextBlock x:Name="WorkspaceStatus" Grid.Row="0" Style="{StaticResource SecondaryText}" Margin="4,0,0,8"/>
+            <TabControl x:Name="WorkspaceTabs" Grid.Row="1" Grid.RowSpan="2" SelectionChanged="WorkspaceTabs_SelectionChanged">
+                <TabItem x:Name="OverviewTab" Tag="overview" Header="Overview">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Margin="0,8,0,0">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Border Grid.Row="0" Style="{StaticResource SectionDividerStyle}" Padding="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconSpeedometer2Geometry}" Style="{StaticResource SectionIconPath}"/><TextBlock Text="Overview" Style="{StaticResource AppTitleText}"/></StackPanel>
+                                    <TextBlock Text="Your projects, reports and common actions in one place." Style="{StaticResource SecondaryText}" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <workbench:WorkbenchHost x:Name="OverviewWorkbench" Grid.Row="1" Margin="0,12,0,0"/>
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+                <TabItem Tag="reports" Header="Reports"/>
+                <TabItem Tag="fieldNotes" Header="Field Notes"/>
+                <TabItem Tag="documents" Header="Documents"/>
+                <TabItem Tag="tools" Header="Tools"/>
+            </TabControl>
+        </Grid>
     </DockPanel>
 </Window>

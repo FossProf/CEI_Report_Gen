@@ -1,0 +1,11 @@
+<UserControl x:Class="CEI.ReportGenerator.App.Views.ReservedWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Padding="32" Background="{StaticResource SurfaceBrush}">
+        <StackPanel>
+            <TextBlock x:Name="WorkspaceTitle" Style="{StaticResource AppTitleText}"/>
+            <TextBlock Text="Reserved for future development." Style="{StaticResource SecondaryText}" Margin="0,8,0,0"/>
+            <TextBlock Text="This workspace is not operational in the current release. Existing standalone commands remain available from the application menus." Style="{StaticResource BodyText}" TextWrapping="Wrap" Margin="0,16,0,0" MaxWidth="620"/>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -16,7 +16,7 @@ Implementation is complete on `feature/application-modernization`, pending indep
 
 - Release solution build: PASS, 0 warnings/errors.
 - Standalone utility Release build: PASS; utility not executed.
-- Dependency audit: PASS for all six projects in both normal and `win-x64` modes. Six repository lock files were unchanged; the audit exercised the twelve normal/win-x64 project restore combinations. Dependency versions, workflows and schemas are unchanged.
+- Dependency audit: PASS for all six projects in both normal and `win-x64` modes. Twelve physical repository lock files were unchanged; the audit exercised the twelve normal/win-x64 project restore combinations. Dependency versions, workflows and schemas are unchanged.
 - Fresh 476-artifact preservation: PASS — 0 missing, 0 additional, 0 size mismatches and 0 SHA-256 mismatches.
 - Release smoke: PASS, `Assertions passed: 2814`, `ALL SMOKE TESTS PASSED`. The established baseline was 2,794 assertions; F1.6.2a contributes 20 assertions. Section count is 121 (119 baseline sections plus the two F1.6.2a coverage sections).
 - Debug build: BLOCKED locally because the already-running synthetic SPINgen process (PID 14048) held `CEI.ReportGenerator.Core.dll`; the build failed only at the copy step after 10 retries. The process was not terminated. Debug hosted verification remains the authoritative follow-up.
