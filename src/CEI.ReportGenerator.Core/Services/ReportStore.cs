@@ -289,7 +289,7 @@ public static class ReportStore
             }
 
             directories = Directory.EnumerateDirectories(reportsFolder)
-                .Where(path => int.TryParse(Path.GetFileName(path), out _))
+                .Where(path => int.TryParse(Path.GetFileName(path), out var number) && number > 0)
                 .OrderBy(path => path, StringComparer.Ordinal)
                 .ToArray();
         }
@@ -300,6 +300,7 @@ public static class ReportStore
 
         var summaries = new List<ReportSummary>();
         var issues = new List<ReportSummaryIssue>();
+        var identities = new HashSet<int>();
         foreach (var directory in directories)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -317,9 +318,14 @@ public static class ReportStore
                     continue;
                 }
 
-                if (report is not null)
+                var directoryNumber = int.Parse(Path.GetFileName(directory));
+                if (report is not null && report.Number == directoryNumber && Enum.IsDefined(report.Status) && identities.Add(report.Number))
                 {
                     summaries.Add(new ReportSummary(report.Number, report.Date, report.Status));
+                }
+                else if (report is not null)
+                {
+                    issues.Add(new ReportSummaryIssue("Some recent report identities were invalid or duplicated."));
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)

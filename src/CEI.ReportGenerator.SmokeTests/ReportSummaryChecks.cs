@@ -1,6 +1,7 @@
 using CEI.ReportGenerator.Core.Models;
 using CEI.ReportGenerator.Core.Services;
 using CEI.ReportGenerator.Core;
+using static CompatibilityChecks;
 
 internal static class ReportSummaryChecks
 {
@@ -18,30 +19,34 @@ internal static class ReportSummaryChecks
 
         SaveReport(reportsFolder, 1, new DateTime(2026, 1, 15), ReportStatus.Final);
         SaveReport(reportsFolder, 2, new DateTime(2026, 2, 20), ReportStatus.Draft);
-        Directory.CreateDirectory(Path.Combine(reportsFolder, ".abandoned-delete-123"));
+        var deletingFolder = Path.Combine(reportsFolder, ".0001.deleting.0123456789abcdef0123456789abcdef");
+        Directory.CreateDirectory(deletingFolder);
         Directory.CreateDirectory(Path.Combine(reportsFolder, "preview"));
-        File.WriteAllText(Path.Combine(reportsFolder, ".abandoned-delete-123", "sentinel.txt"), "preserve");
+        File.WriteAllText(Path.Combine(deletingFolder, "sentinel.txt"), "preserve");
 
         var projectBytes = File.ReadAllBytes(project.FilePath);
         var reportBytes = File.ReadAllBytes(ProjectLayout.ReportFilePath(project, 1));
-        var beforeEntries = Directory.GetFileSystemEntries(projectFolder, "*", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(projectFolder, path))
-            .OrderBy(path => path, StringComparer.Ordinal)
-            .ToArray();
+        var beforeInventory = Inventory(projectFolder);
 
         var result = ReportStore.LoadReportSummaries(project);
         Assert(result.Status == ReportSummaryLoadStatus.Success, "summary load succeeds for valid reports");
         Assert(result.Reports.Count == 2, "summary load returns valid numeric reports only");
         Assert(result.Reports.Any(report => report.Number == 1 && report.Date == new DateTime(2026, 1, 15) && report.Status == ReportStatus.Final), "summary preserves report number, date and status");
         Assert(!result.Reports.Any(report => report.Number == 0), "non-report directories are excluded");
-        Assert(File.Exists(Path.Combine(reportsFolder, ".abandoned-delete-123", "sentinel.txt")), "abandoned-delete sentinel remains unchanged");
+        Assert(Directory.Exists(deletingFolder), "production-compatible deleting directory remains unchanged");
+        Assert(File.ReadAllText(Path.Combine(deletingFolder, "sentinel.txt")) == "preserve", "deleting sentinel bytes remain unchanged");
         Assert(projectBytes.SequenceEqual(File.ReadAllBytes(project.FilePath)), "project metadata bytes remain unchanged");
         Assert(reportBytes.SequenceEqual(File.ReadAllBytes(ProjectLayout.ReportFilePath(project, 1))), "report metadata bytes remain unchanged");
-        var afterEntries = Directory.GetFileSystemEntries(projectFolder, "*", SearchOption.AllDirectories)
-            .Select(path => Path.GetRelativePath(projectFolder, path))
-            .OrderBy(path => path, StringComparer.Ordinal)
-            .ToArray();
-        Assert(beforeEntries.SequenceEqual(afterEntries), "summary load creates no project or report files");
+        var afterInventory = Inventory(projectFolder);
+        Assert(beforeInventory.SequenceEqual(afterInventory), "summary load preserves complete relative path and SHA-256 inventory");
+
+        var operationalFolder = Path.Combine(root, "operational-cleanup");
+        var operationalProject = new Project { Name = "Operational", FolderPath = operationalFolder };
+        var operationalDeleting = Path.Combine(ProjectLayout.ReportsFolder(operationalProject), ".0001.deleting.0123456789abcdef0123456789abcdef");
+        Directory.CreateDirectory(operationalDeleting);
+        File.WriteAllText(Path.Combine(operationalDeleting, "sentinel.txt"), "remove");
+        _ = ReportStore.LoadAllReports(operationalProject);
+        Assert(!Directory.Exists(operationalDeleting), "operational report loading retains established deleting-folder cleanup");
 
         var emptyFolder = Path.Combine(root, "empty");
         Directory.CreateDirectory(emptyFolder);
@@ -55,6 +60,13 @@ internal static class ReportSummaryChecks
         SaveReport(Path.Combine(malformedFolder, ProjectLayout.ReportsFolderName), 2, new DateTime(2026, 3, 1), ReportStatus.Draft);
         var partial = ReportStore.LoadReportSummaries(new Project { FolderPath = malformedFolder });
         Assert(partial.Status == ReportSummaryLoadStatus.Partial && partial.Reports.Count == 1, "mixed valid and malformed metadata returns partial results");
+
+        var invalidIdentityFolder = Path.Combine(root, "invalid-identity");
+        var invalidIdentityReports = Path.Combine(invalidIdentityFolder, ProjectLayout.ReportsFolderName);
+        Directory.CreateDirectory(Path.Combine(invalidIdentityReports, "0003"));
+        JsonStore.Save(Path.Combine(invalidIdentityReports, "0003", ProjectLayout.ReportJsonFileName), new InspectionReport { Number = 4, Date = DateTime.Today });
+        var invalidIdentity = ReportStore.LoadReportSummaries(new Project { FolderPath = invalidIdentityFolder });
+        Assert(invalidIdentity.Reports.Count == 0 && invalidIdentity.Issues.Count == 1, "directory and metadata identity mismatch is diagnosed");
 
         var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
@@ -81,9 +93,9 @@ internal static class ReportSummaryChecks
         JsonStore.Save(Path.Combine(folder, ProjectLayout.ReportJsonFileName), new InspectionReport { Number = number, Date = date, Status = status });
     }
 
-    private static void Assert(bool condition, string message)
-    {
-        if (!condition) throw new InvalidOperationException("FAIL: " + message);
-        Console.WriteLine("PASS: " + message);
-    }
+    private static IReadOnlyList<string> Inventory(string root)
+        => Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+            .Select(path => $"{Path.GetRelativePath(root, path)}|{Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path)))}")
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
 }

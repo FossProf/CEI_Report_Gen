@@ -1,23 +1,46 @@
 using CEI.ReportGenerator.App.Services;
+using static CompatibilityChecks;
 
 internal static class OverviewRefreshCoordinatorChecks
 {
     public static void Run()
     {
         using var coordinator = new OverviewRefreshCoordinator();
-        var first = coordinator.Begin();
-        var second = coordinator.Begin();
-        Assert(first.CancellationToken.IsCancellationRequested, "new refresh cancels the superseded refresh");
-        Assert(!first.IsCurrent && second.IsCurrent, "only the newest refresh may publish results");
+        var firstStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondRan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstGeneration = coordinator.Enqueue(async (_, token) =>
+        {
+            firstStarted.SetResult();
+            await releaseFirst.Task.WaitAsync(token);
+        });
+        firstStarted.Task.GetAwaiter().GetResult();
+        var secondGeneration = coordinator.Enqueue((_, _) =>
+        {
+            secondRan.SetResult();
+            return Task.CompletedTask;
+        });
+        Assert(secondGeneration > firstGeneration, "new refresh receives a newer generation");
+        releaseFirst.SetResult();
+        secondRan.Task.GetAwaiter().GetResult();
+        Assert(!coordinator.IsCurrent(firstGeneration) && coordinator.IsCurrent(secondGeneration), "only the latest completion may publish");
+
+        var shutdownStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shutdownRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        coordinator.Enqueue(async (_, token) =>
+        {
+            shutdownStarted.SetResult();
+            await shutdownRelease.Task.WaitAsync(token);
+        });
+        shutdownStarted.Task.GetAwaiter().GetResult();
         coordinator.Cancel();
-        Assert(second.CancellationToken.IsCancellationRequested && !second.IsCurrent, "explicit cancellation prevents stale publication");
         coordinator.Dispose();
-        Assert(!second.IsCurrent, "disposed coordinator rejects result publication");
+        shutdownRelease.SetResult();
+        Assert(!coordinator.IsCurrent(secondGeneration), "shutdown prevents publication");
+        var rejected = false;
+        try { coordinator.Enqueue((_, _) => Task.CompletedTask); }
+        catch (ObjectDisposedException) { rejected = true; }
+        Assert(rejected, "shutdown starts no new enumeration");
     }
 
-    private static void Assert(bool condition, string message)
-    {
-        if (!condition) throw new InvalidOperationException("FAIL: " + message);
-        Console.WriteLine("PASS: " + message);
-    }
 }

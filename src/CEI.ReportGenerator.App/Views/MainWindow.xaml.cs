@@ -130,31 +130,29 @@ public partial class MainWindow : Window
 
     private void RefreshOverviewWidgets()
     {
-        _ = RefreshOverviewWidgetsAsync();
-    }
-
-    private async Task RefreshOverviewWidgetsAsync()
-    {
         if (_isClosing) return;
-
-        var lease = _overviewRefreshCoordinator.Begin();
         var entries = _recentProjects.ToArray();
         _recentReportsFrame.SetLoading();
+        _overviewRefreshCoordinator.Enqueue((generation, cancellationToken) => RefreshOverviewWidgetsAsync(entries, generation, cancellationToken));
+    }
+
+    private async Task RefreshOverviewWidgetsAsync(IReadOnlyList<RecentProjectEntry> entries, long generation, CancellationToken cancellationToken)
+    {
         try
         {
-            var result = await Task.Run(() => LoadOverviewReports(entries, lease.CancellationToken), lease.CancellationToken);
-            if (!lease.IsCurrent || _isClosing) return;
+            var result = await Task.Run(() => LoadOverviewReports(entries, cancellationToken), cancellationToken);
+            if (!_overviewRefreshCoordinator.IsCurrent(generation) || _isClosing) return;
             _recentReports = result.Items;
             _recentReportsFrame.SetResults(result.Items, result.HasPartialResults, result.IsUnavailable);
             if (!string.IsNullOrWhiteSpace(result.Diagnostic)) Trace.WriteLine($"Overview report refresh: {result.Diagnostic}");
         }
-        catch (OperationCanceledException) when (lease.CancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             Trace.WriteLine("Overview report refresh cancelled or superseded.");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or JsonException)
         {
-            if (lease.IsCurrent && !_isClosing)
+            if (_overviewRefreshCoordinator.IsCurrent(generation) && !_isClosing)
             {
                 _recentReportsFrame.SetResults(Array.Empty<OverviewReportItem>(), false, true);
                 Trace.WriteLine("Overview report refresh failed: storage was unavailable.");
@@ -162,7 +160,7 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            if (lease.IsCurrent && !_isClosing)
+            if (_overviewRefreshCoordinator.IsCurrent(generation) && !_isClosing)
             {
                 _recentReportsFrame.SetResults(Array.Empty<OverviewReportItem>(), false, true);
             }

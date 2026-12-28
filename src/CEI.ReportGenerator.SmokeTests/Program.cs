@@ -43,10 +43,11 @@ try
     Console.WriteLine("\n== Image normalization EXIF coverage ==");
     ImageNormalizationChecks.Run(workspace, templatePath);
 
-    Console.WriteLine("\n== Recent project store isolation coverage ==");
-    RecentProjectStoreChecks.Run(workspace);
+    Console.WriteLine("\n== Overview summary and refresh lifecycle coverage ==");
     ReportSummaryChecks.Run(workspace);
     OverviewRefreshCoordinatorChecks.Run();
+    Console.WriteLine("\n== Recent project store isolation coverage ==");
+    RecentProjectStoreChecks.Run(workspace);
     WorkbenchLayoutChecks.Run();
 
     Console.WriteLine("\n== Application settings ==");
@@ -2616,7 +2617,11 @@ finally
     }
 }
 
-if (failed) return 1;
+if (failed)
+{
+    Console.WriteLine($"Assertions reached: {AssertionCount}");
+    return 1;
+}
 Console.WriteLine($"Assertions passed: {AssertionCount}");
 Console.WriteLine("\nALL SMOKE TESTS PASSED");
 return 0;

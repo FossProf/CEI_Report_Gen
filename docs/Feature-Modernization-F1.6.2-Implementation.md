@@ -2,7 +2,7 @@
 
 ## Result
 
-Implementation is complete on `feature/application-modernization`, pending independent technical review. The Overview recent-report pathway now uses a read-only summary API and refreshes asynchronously with per-project failure isolation, cancellation and stale-result suppression. No project, report, dependency, workflow, installer or schema files were changed.
+Implementation is complete on `feature/application-modernization`, with F1.6.2a corrective hardening pending independent review. The Overview recent-report pathway uses a read-only summary API and a bounded latest-request refresh coordinator with per-project failure isolation, cancellation and stale-result suppression. No project, report, dependency, workflow, installer or schema files were changed.
 
 ## Changes
 

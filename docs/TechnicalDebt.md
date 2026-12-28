@@ -15,10 +15,10 @@ Issue fields use these statuses: **OPEN**, **DEFERRED**, **BLOCKED**, **IN PROGR
 - **Category / origin:** Startup safety assessment; F1.6.1 review correction.
 - **Evidence:** F1.6.2 adds `ReportStore.LoadReportSummaries` and `OverviewRefreshCoordinator`; operational `LoadAllReports` remains unchanged for editor workflows.
 - **Affected components:** Overview startup and refresh, recent-project report summary.
-- **Description / impact:** The Overview summary path no longer performs abandoned-folder cleanup, blocks the UI thread or lets one unreadable project prevent other cards from rendering. Preference pruning and operational report/editor loads remain intentionally separate.
-- **Priority / status / release gate:** MEDIUM / RESOLVED for the Overview summary path / not automatically release-blocking.
-- **Resolution / criteria:** Met by the non-mutating summary API, asynchronous coordinator, per-project isolation and synthetic preservation/cancellation coverage. Filesystem calls already in progress cannot be forcefully interrupted.
-- **Authority / resolution:** F1.6.2 implementation; independent technical review pending.
+- **Description / impact:** The Overview summary path does not perform abandoned-folder cleanup, blocks only one bounded background operation at a time and lets unaffected projects render when another is unreadable. Preference pruning remains synchronous and operational report/editor loads remain intentionally separate.
+- **Priority / status / release gate:** MEDIUM / RESOLVED for summary mutation and refresh concurrency; QUALIFIED for startup/UAT limitations / not automatically release-blocking.
+- **Resolution / criteria:** Met by the non-mutating summary API, bounded latest-request coordinator, identity validation and synthetic preservation/cancellation coverage. Filesystem calls already in progress cannot be forcefully interrupted; recent-project preference validation remains synchronous.
+- **Authority / resolution:** F1.6.2a implementation; independent technical review pending.
 
 ### TD-001 — Incomplete synthetic native advisory verification
 
