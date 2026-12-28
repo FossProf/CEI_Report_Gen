@@ -53,6 +53,8 @@ The feature-development foundation and current UI baseline are documented in [F0
 The current workbench contract is documented in [Workbench Architecture](WorkbenchArchitecture.md), with implementation evidence in [F1.6 Implementation](Feature-Modernization-F1.6-Implementation.md).
 
 F1.6.1 hardening evidence is recorded in [F1.6.1 Implementation](Feature-Modernization-F1.6.1-Implementation.md).
+
+F1.6.1a frame-host transaction evidence is recorded in [F1.6.1a Implementation](Feature-Modernization-F1.6.1a-Implementation.md).
 # Documentation authority
 
 Active entry points are the repository `README.md`, this index, `QuickStart.md`, `DevelopmentGuidelines.md`, `Architecture.md`, `DeveloperArchitecture.md`, `Deployment.md`, `ReleaseGuide.md`, and `ProjectStructure.md`. `Technical-Modernization-*.md` and `releases/*.md` are historical evidence unless explicitly identified as current. The M12.1/M12.2 records preserve deferred release gates; the synthetic advisory fixture is suspended.

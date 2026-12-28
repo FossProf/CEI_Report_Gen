@@ -21,7 +21,7 @@ Built-in identifiers are stable, nonlocalized and not index-based: `overview.rec
 
 ## Content lifetime and communication
 
-`MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` keeps a stable frame-instance map, reuses unchanged `WorkbenchFrame` and content instances during repeated application, updates only grid properties for moves, accepts explicit content replacement, and drops removed identities from its active map. It rejects duplicate ownership and preserves the previous valid layout when a candidate application fails. The host never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
+`MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` stages candidate frames and validates ownership before committing. It keeps a stable frame-instance map, reuses unchanged `WorkbenchFrame` and content instances during repeated application, updates only grid properties for moves, accepts explicit content replacement, and drops removed identities from its active map. It rejects duplicate/external ownership and rolls back the prior frame/content/grid snapshot when a commit exception occurs. The host never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
 
 ## Future contracts
 

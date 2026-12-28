@@ -52,6 +52,8 @@ TD-018 preserves the confirmed risk without Core changes. The proposed future co
 
 Local Debug/native execution remains subject to the known `MSB4184` Windows SDK restriction. Product-owner UAT remains a separate evidence class: the reported acceptance is retained, but reviewer-independent itemized results are not available. No F1.7 work, installer generation, release packaging, production-data access or Core correction was performed.
 
+F1.6.1a subsequently corrected frame-host transaction and lifecycle behavior; see [F1.6.1a Implementation](Feature-Modernization-F1.6.1a-Implementation.md).
+
 ## Rollback
 
 Revert the F1.6.1 implementation commit(s) as a normal Git operation. No project, report or settings migration is required. The F1.6 reusable frame architecture and prior artifacts remain recoverable at the starting commit.

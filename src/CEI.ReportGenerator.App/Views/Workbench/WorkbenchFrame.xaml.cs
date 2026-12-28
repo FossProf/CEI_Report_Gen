@@ -5,7 +5,7 @@ namespace CEI.ReportGenerator.App.Views.Workbench;
 
 public partial class WorkbenchFrame : UserControl
 {
-    public WorkbenchFrame(string frameId, string displayTitle, UIElement content)
+    public WorkbenchFrame(string frameId, string displayTitle, UIElement? content)
     {
         InitializeComponent();
         FrameId = frameId;
@@ -15,9 +15,9 @@ public partial class WorkbenchFrame : UserControl
 
     public string FrameId { get; }
 
-    public UIElement ContentInstance => (UIElement)ContentPresenter.Content;
+    public UIElement? ContentInstance => ContentPresenter.Content as UIElement;
 
-    public void UpdateContent(UIElement content)
+    public void UpdateContent(UIElement? content)
     {
         ContentPresenter.Content = content;
     }

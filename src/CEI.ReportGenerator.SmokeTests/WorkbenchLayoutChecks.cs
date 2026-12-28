@@ -15,6 +15,7 @@ internal static class WorkbenchLayoutChecks
         Assert(WorkbenchLayoutValidator.Validate(production).IsValid, "actual production Overview layout is valid");
         Assert(frameIds.SequenceEqual(new[] { OverviewWorkspaceDefinition.RecentProjectsFrameId, OverviewWorkspaceDefinition.RecentReportsFrameId, OverviewWorkspaceDefinition.QuickActionsFrameId }), "actual production frame identifiers are stable");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames.Concat(new[] { production.Frames[0] }).ToArray(), production.Placements)).IsValid, "duplicate frame definitions are rejected");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { production.Placements[0], production.Placements[0], production.Placements[2] })).IsValid, "duplicate placements are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement("overview.unknown", 0, 0, 1, 1) })).IsValid, "unknown frame identifiers are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, production.Placements.Take(2).ToArray())).IsValid, "missing required frame placements are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], -1, 0, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "negative columns are rejected");
@@ -48,7 +49,7 @@ internal static class WorkbenchLayoutChecks
                 application.Resources["PanelCardStyle"] = new Style(typeof(Border));
                 application.Resources["SectionTitleText"] = new Style(typeof(TextBlock));
                 var host = new WorkbenchHost();
-                var projectContent = new Border { Tag = "project-state" };
+                var projectContent = new TextBox { Text = "project-state", SelectionStart = 4, SelectionLength = 3 };
                 var reportContent = new Border { Tag = "report-state" };
                 var actionsContent = new Border { Tag = "actions-state" };
                 var contents = new Dictionary<string, UIElement>
@@ -70,10 +71,54 @@ internal static class WorkbenchLayoutChecks
                 });
                 Assert(host.ApplyLayout(moved, contents), "placement change succeeds");
                 Assert(firstFrames.All(pair => ReferenceEquals(pair.Value, host.FrameInstances[pair.Key])), "placement change preserves frame identity");
-                Assert(Equals(projectContent.Tag, "project-state"), "placement change preserves content state");
+                Assert(projectContent.Text == "project-state" && projectContent.SelectionStart == 4 && projectContent.SelectionLength == 3, "placement change preserves meaningful content state");
+                var movedProjectFrame = host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId];
+                Assert(Grid.GetColumn(movedProjectFrame) == 6 && Grid.GetRow(movedProjectFrame) == 0 && Grid.GetColumnSpan(movedProjectFrame) == 6 && Grid.GetRowSpan(movedProjectFrame) == 1, "repositioning applies actual grid coordinates and spans");
+
+                var replacement = new TextBox { Text = "replacement" };
+                var replacedContents = new Dictionary<string, UIElement>(contents)
+                {
+                    [OverviewWorkspaceDefinition.RecentProjectsFrameId] = replacement
+                };
+                Assert(host.ApplyLayout(moved, replacedContents), "content replacement succeeds");
+                Assert(ReferenceEquals(movedProjectFrame, host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId]) && ReferenceEquals(replacement, movedProjectFrame.ContentInstance), "content replacement preserves frame identity and adopts only the new content");
+
+                var reduced = new WorkspaceDefinition(production.WorkspaceId, production.Frames.Take(2).ToArray(), production.Placements.Take(2).ToArray());
+                var reducedContents = replacedContents.Where(pair => pair.Key != OverviewWorkspaceDefinition.QuickActionsFrameId).ToDictionary(pair => pair.Key, pair => pair.Value);
+                Assert(host.ApplyLayout(reduced, reducedContents), "frame removal succeeds");
+                Assert(!host.FrameInstances.ContainsKey(OverviewWorkspaceDefinition.QuickActionsFrameId), "removed frame leaves the active host membership");
+                Assert(host.ApplyLayout(production, contents), "removed content can be re-registered");
+
+                var externalParent = new StackPanel();
+                var externallyParented = new Border();
+                externalParent.Children.Add(externallyParented);
+                var externalContents = new Dictionary<string, UIElement>(contents)
+                {
+                    [OverviewWorkspaceDefinition.RecentProjectsFrameId] = externallyParented
+                };
+                Assert(!host.ApplyLayout(production, externalContents), "externally parented content is rejected");
+                Assert(ReferenceEquals(projectContent, host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId].ContentInstance), "external-parent rejection preserves the prior content");
+
+                var loadedCount = 0;
+                var unloadedCount = 0;
+                foreach (var frame in host.FrameInstances.Values)
+                {
+                    frame.Loaded += (_, _) => loadedCount++;
+                    frame.Unloaded += (_, _) => unloadedCount++;
+                }
+                var window = new Window { Content = host, Width = 980, Height = 720, ShowInTaskbar = false };
+                window.Show();
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                var loadedBeforeMove = loadedCount;
+                var unloadedBeforeMove = unloadedCount;
+                Assert(host.ApplyLayout(moved, replacedContents), "loaded host repositioning succeeds");
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                Assert(loadedCount == loadedBeforeMove && unloadedCount == unloadedBeforeMove, "ordinary repositioning avoids Loaded/Unloaded cycles");
+                window.Close();
+                var framesBeforeInvalid = host.FrameInstances.ToDictionary(pair => pair.Key, pair => pair.Value);
                 var invalid = new WorkspaceDefinition(production.WorkspaceId, production.Frames.Select((frame, index) => index == 0 ? frame with { MinimumColumnSpan = 13 } : frame).ToArray(), production.Placements);
                 Assert(!host.ApplyLayout(invalid, contents), "invalid application fails in a controlled way");
-                Assert(firstFrames.All(pair => ReferenceEquals(pair.Value, host.FrameInstances[pair.Key])), "failed application preserves the previous valid layout");
+                Assert(framesBeforeInvalid.All(pair => ReferenceEquals(pair.Value, host.FrameInstances[pair.Key])), "failed application preserves the previous valid layout");
                 application.Shutdown();
             }
             catch (Exception exception)
