@@ -266,6 +266,74 @@ public static class ReportStore
         return new ReportLoadResult(reports, issues);
     }
 
+    /// <summary>
+    /// Reads report summaries for presentation without invoking operational cleanup or writing storage.
+    /// Only numeric report directories and their report.json files are considered; abandoned-delete,
+    /// working, preview and final-document directories are excluded by construction.
+    /// </summary>
+    public static ReportSummaryLoadResult LoadReportSummaries(Project project, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (project is null || string.IsNullOrWhiteSpace(project.FolderPath))
+        {
+            return new ReportSummaryLoadResult(Array.Empty<ReportSummary>(), new[] { new ReportSummaryIssue("Project storage is unavailable.") }, ReportSummaryLoadStatus.Unavailable);
+        }
+
+        var reportsFolder = ProjectLayout.ReportsFolder(project);
+        string[] directories;
+        try
+        {
+            if (!Directory.Exists(reportsFolder))
+            {
+                return new ReportSummaryLoadResult(Array.Empty<ReportSummary>(), Array.Empty<ReportSummaryIssue>(), ReportSummaryLoadStatus.Empty);
+            }
+
+            directories = Directory.EnumerateDirectories(reportsFolder)
+                .Where(path => int.TryParse(Path.GetFileName(path), out _))
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+        {
+            return new ReportSummaryLoadResult(Array.Empty<ReportSummary>(), new[] { new ReportSummaryIssue("Project reports could not be read.") }, ReportSummaryLoadStatus.Unavailable);
+        }
+
+        var summaries = new List<ReportSummary>();
+        var issues = new List<ReportSummaryIssue>();
+        foreach (var directory in directories)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var reportPath = Path.Combine(directory, ProjectLayout.ReportJsonFileName);
+            if (!File.Exists(reportPath))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (!JsonStore.TryLoad<InspectionReport>(reportPath, out var report, out _))
+                {
+                    issues.Add(new ReportSummaryIssue("Some recent report metadata could not be read."));
+                    continue;
+                }
+
+                if (report is not null)
+                {
+                    summaries.Add(new ReportSummary(report.Number, report.Date, report.Status));
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException)
+            {
+                issues.Add(new ReportSummaryIssue("Some recent report metadata could not be read."));
+            }
+        }
+
+        var status = issues.Count == 0
+            ? summaries.Count == 0 ? ReportSummaryLoadStatus.Empty : ReportSummaryLoadStatus.Success
+            : summaries.Count == 0 ? ReportSummaryLoadStatus.Unavailable : ReportSummaryLoadStatus.Partial;
+        return new ReportSummaryLoadResult(summaries, issues, status);
+    }
+
     public static DeleteReportStatus DeleteReport(Project project, int reportNumber)
     {
         CleanupAbandonedDeleteFolders(project);

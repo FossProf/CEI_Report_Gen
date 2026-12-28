@@ -1,6 +1,11 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using CEI.ReportGenerator.App.Services;
 using CEI.ReportGenerator.Core;
 using CEI.ReportGenerator.Core.Models;
 using CEI.ReportGenerator.Core.Services;
@@ -15,9 +20,11 @@ public partial class MainWindow : Window
     private readonly RecentProjectsFrame _recentProjectsFrame = new();
     private readonly RecentReportsFrame _recentReportsFrame = new();
     private readonly QuickActionsFrame _quickActionsFrame = new();
+    private readonly OverviewRefreshCoordinator _overviewRefreshCoordinator = new();
     private List<RecentProjectEntry> _recentProjects = new();
     private List<OverviewReportItem> _recentReports = new();
     private bool _startupReopenAttempted;
+    private bool _isClosing;
 
     public MainWindow()
     {
@@ -49,6 +56,13 @@ public partial class MainWindow : Window
         TryReopenLastProjectOnStartup();
     }
 
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        _isClosing = true;
+        _overviewRefreshCoordinator.Cancel();
+        _overviewRefreshCoordinator.Dispose();
+    }
+
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.N)
@@ -74,7 +88,15 @@ public partial class MainWindow : Window
 
     private void RefreshRecentProjects()
     {
-        _recentProjects = RecentProjectStore.Load(App.CurrentApp.Settings.RecentProjectLimit);
+        try
+        {
+            _recentProjects = RecentProjectStore.Load(App.CurrentApp.Settings.RecentProjectLimit);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or JsonException)
+        {
+            _recentProjects = new List<RecentProjectEntry>();
+            Trace.WriteLine("Recent project preferences could not be read; continuing with an empty list.");
+        }
         _recentProjectsFrame.SetItems(_recentProjects);
         RefreshOverviewWidgets();
         BuildRecentProjectsMenu();
@@ -108,30 +130,84 @@ public partial class MainWindow : Window
 
     private void RefreshOverviewWidgets()
     {
-        _recentReports = _recentProjects
-            .SelectMany(entry => LoadOverviewReports(entry))
-            .OrderByDescending(item => item.Date)
-            .ThenByDescending(item => item.ReportNumber)
-            .Take(5)
-            .ToList();
-        _recentReportsFrame.SetItems(_recentReports);
+        _ = RefreshOverviewWidgetsAsync();
     }
 
-    private static IEnumerable<OverviewReportItem> LoadOverviewReports(RecentProjectEntry entry)
+    private async Task RefreshOverviewWidgetsAsync()
     {
-        var project = ProjectStore.Load(entry.FolderPath);
-        if (project is null)
+        if (_isClosing) return;
+
+        var lease = _overviewRefreshCoordinator.Begin();
+        var entries = _recentProjects.ToArray();
+        _recentReportsFrame.SetLoading();
+        try
         {
-            return Array.Empty<OverviewReportItem>();
+            var result = await Task.Run(() => LoadOverviewReports(entries, lease.CancellationToken), lease.CancellationToken);
+            if (!lease.IsCurrent || _isClosing) return;
+            _recentReports = result.Items;
+            _recentReportsFrame.SetResults(result.Items, result.HasPartialResults, result.IsUnavailable);
+            if (!string.IsNullOrWhiteSpace(result.Diagnostic)) Trace.WriteLine($"Overview report refresh: {result.Diagnostic}");
+        }
+        catch (OperationCanceledException) when (lease.CancellationToken.IsCancellationRequested)
+        {
+            Trace.WriteLine("Overview report refresh cancelled or superseded.");
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or JsonException)
+        {
+            if (lease.IsCurrent && !_isClosing)
+            {
+                _recentReportsFrame.SetResults(Array.Empty<OverviewReportItem>(), false, true);
+                Trace.WriteLine("Overview report refresh failed: storage was unavailable.");
+            }
+        }
+        catch (Exception)
+        {
+            if (lease.IsCurrent && !_isClosing)
+            {
+                _recentReportsFrame.SetResults(Array.Empty<OverviewReportItem>(), false, true);
+            }
+
+            Trace.WriteLine("Overview report refresh failed unexpectedly.");
+        }
+    }
+
+    private static OverviewRefreshResult LoadOverviewReports(IReadOnlyList<RecentProjectEntry> entries, CancellationToken cancellationToken)
+    {
+        var items = new List<OverviewReportItem>();
+        var diagnostics = new List<string>();
+        foreach (var entry in entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var project = ProjectStore.Load(entry.FolderPath);
+                if (project is null)
+                {
+                    diagnostics.Add("Some recent projects were unavailable.");
+                    continue;
+                }
+
+                var summaries = ReportStore.LoadReportSummaries(project, cancellationToken);
+                diagnostics.AddRange(summaries.Issues.Select(issue => issue.Message));
+                items.AddRange(summaries.Reports.Select(summary => new OverviewReportItem(
+                    project.Name,
+                    project.FolderPath,
+                    summary.Number,
+                    summary.Date,
+                    $"Report {ProjectLayout.FormatReportNumber(summary.Number)} · {summary.Date:MMMM d, yyyy} · {(summary.Status == ReportStatus.Final ? "Final" : "Draft")}")));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or JsonException)
+            {
+                diagnostics.Add("Some recent projects were unavailable.");
+            }
         }
 
-        var reports = ReportStore.LoadAllReports(project).Reports;
-        return reports.Select(report => new OverviewReportItem(
-            project.Name,
-            project.FolderPath,
-            report.Number,
-            report.Date,
-            $"Report {ProjectLayout.FormatReportNumber(report.Number)} · {report.Date:MMMM d, yyyy} · {(report.Status == ReportStatus.Final ? "Final" : "Draft")}"));
+        var ordered = items.OrderByDescending(item => item.Date)
+            .ThenByDescending(item => item.ReportNumber)
+            .ThenBy(item => item.ProjectFolderPath, StringComparer.OrdinalIgnoreCase)
+            .Take(5)
+            .ToList();
+        return new OverviewRefreshResult(ordered, diagnostics.Count > 0, diagnostics.Count > 0 && ordered.Count == 0, string.Join(" ", diagnostics.Distinct(StringComparer.Ordinal)));
     }
 
     private void OpenReport(OverviewReportItem item)
@@ -298,5 +374,11 @@ public partial class MainWindow : Window
             OpenProject(project);
         }
     }
+
+    private sealed record OverviewRefreshResult(
+        List<OverviewReportItem> Items,
+        bool HasPartialResults,
+        bool IsUnavailable,
+        string Diagnostic);
 
 }

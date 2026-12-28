@@ -7,6 +7,7 @@
         MinHeight="560" MinWidth="760"
         WindowStartupLocation="CenterScreen"
         Loaded="Window_Loaded"
+        Closing="Window_Closing"
         PreviewKeyDown="Window_PreviewKeyDown">
     <DockPanel Background="{StaticResource AppBackgroundBrush}">
         <Menu DockPanel.Dock="Top" Background="{StaticResource SurfaceBrush}" Foreground="{StaticResource PrimaryTextBrush}">

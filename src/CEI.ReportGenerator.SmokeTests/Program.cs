@@ -45,6 +45,8 @@ try
 
     Console.WriteLine("\n== Recent project store isolation coverage ==");
     RecentProjectStoreChecks.Run(workspace);
+    ReportSummaryChecks.Run(workspace);
+    OverviewRefreshCoordinatorChecks.Run();
     WorkbenchLayoutChecks.Run();
 
     Console.WriteLine("\n== Application settings ==");

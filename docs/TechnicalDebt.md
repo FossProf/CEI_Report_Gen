@@ -10,15 +10,15 @@ Issue fields use these statuses: **OPEN**, **DEFERRED**, **BLOCKED**, **IN PROGR
 
 ## Issue register
 
-### TD-018 — Overview report refresh is synchronous and potentially mutating
+### TD-018 — Overview report refresh was synchronous and potentially mutating
 
 - **Category / origin:** Startup safety assessment; F1.6.1 review correction.
-- **Evidence:** `MainWindow.RefreshOverviewWidgets` calls `ReportStore.LoadAllReports`; `LoadAllReports` calls `CleanupAbandonedDeleteFolders` before enumeration.
+- **Evidence:** F1.6.2 adds `ReportStore.LoadReportSummaries` and `OverviewRefreshCoordinator`; operational `LoadAllReports` remains unchanged for editor workflows.
 - **Affected components:** Overview startup and refresh, recent-project report summary.
-- **Description / impact:** Refresh can perform abandoned-folder cleanup and can propagate a project, directory or JSON exception through the aggregate refresh, delaying or preventing later frame rendering. The behavior predates F1.6 and was not expanded.
-- **Priority / status / release gate:** MEDIUM / OPEN / not automatically release-blocking.
-- **Resolution / criteria:** Approve a narrow per-project safe-read boundary and/or a non-mutating report-summary API, with explicit error presentation and regression coverage.
-- **Authority / resolution:** Technical owner; unresolved.
+- **Description / impact:** The Overview summary path no longer performs abandoned-folder cleanup, blocks the UI thread or lets one unreadable project prevent other cards from rendering. Preference pruning and operational report/editor loads remain intentionally separate.
+- **Priority / status / release gate:** MEDIUM / RESOLVED for the Overview summary path / not automatically release-blocking.
+- **Resolution / criteria:** Met by the non-mutating summary API, asynchronous coordinator, per-project isolation and synthetic preservation/cancellation coverage. Filesystem calls already in progress cannot be forcefully interrupted.
+- **Authority / resolution:** F1.6.2 implementation; independent technical review pending.
 
 ### TD-001 — Incomplete synthetic native advisory verification
 

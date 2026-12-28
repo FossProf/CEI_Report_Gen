@@ -13,7 +13,7 @@ SPINgen is progressively moving toward one application shell containing multiple
 - **Frame definition:** `FrameDefinition` contains stable identity and presentation metadata.
 - **Placement:** `FramePlacement` uses zero-based integer grid coordinates and spans.
 - **Content:** the three Overview controls render data and raise typed presentation events.
-- **Services/domain:** existing stores remain owned and called by `MainWindow`.
+- **Services/domain:** existing stores remain owned and called by `MainWindow`. Overview recent-report cards use the read-only `ReportStore.LoadReportSummaries` path; operational report loading remains separate.
 
 ## Identity and layout contracts
 
@@ -22,6 +22,8 @@ Built-in identifiers are stable, nonlocalized and not index-based: `overview.rec
 ## Content lifetime and communication
 
 `MainWindow` constructs the three content controls once, subscribes to typed events, and supplies fresh item collections during its existing refresh path. `WorkbenchHost` stages candidate frames and validates ownership before committing. It keeps a stable frame-instance map, reuses unchanged `WorkbenchFrame` and content instances during repeated application, updates only grid properties for moves, accepts explicit content replacement, and drops removed identities from its active map. It rejects duplicate/external ownership and rolls back the prior frame/content/grid snapshot when a commit exception occurs. The host never calls a store or generation service. Project and report opening/removal remain existing application command pathways.
+
+Overview report summaries are loaded asynchronously after the recent-project snapshot is rendered. Each refresh has a generation and cancellation token; a superseded refresh or closing window cannot publish results. Storage failures are isolated per project and represented as partial/unavailable presentation state. Cancellation cannot interrupt a filesystem call already in progress, so the result is discarded at the next cancellation boundary.
 
 ## Future contracts
 

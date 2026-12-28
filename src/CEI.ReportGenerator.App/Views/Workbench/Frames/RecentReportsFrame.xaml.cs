@@ -14,6 +14,25 @@ public partial class RecentReportsFrame : UserControl
 
     public event EventHandler<OverviewReportItem>? ReportOpenRequested;
 
+    public void SetLoading()
+    {
+        ReportList.ItemsSource = null;
+        ReportList.Visibility = Visibility.Collapsed;
+        EmptyText.Text = "Loading recent reports...";
+        EmptyText.Visibility = Visibility.Visible;
+        PartialText.Visibility = Visibility.Collapsed;
+    }
+
+    public void SetResults(IEnumerable<OverviewReportItem> items, bool partial, bool unavailable)
+    {
+        var values = items.ToList();
+        ReportList.ItemsSource = values;
+        ReportList.Visibility = values.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        EmptyText.Text = unavailable ? "Recent reports could not be loaded." : "No recent reports.";
+        EmptyText.Visibility = values.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PartialText.Visibility = partial && values.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public void SetItems(IEnumerable<OverviewReportItem> items)
     {
         var values = items.ToList();
