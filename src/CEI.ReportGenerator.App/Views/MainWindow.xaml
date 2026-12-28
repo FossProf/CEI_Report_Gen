@@ -33,11 +33,11 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}" Margin="0,0,6,12">
                         <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <TextBlock Text="Active Projects" Style="{StaticResource SectionTitleText}"/>
-                            <ListBox x:Name="ActiveProjectsList" Grid.Row="1" Margin="0,8,0,0" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" MouseDoubleClick="ActiveProjectsList_MouseDoubleClick" MinHeight="90">
-                                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4"><TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/><TextBlock Text="{Binding FolderPath}" Style="{StaticResource SecondaryText}" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+                            <TextBlock Text="Recent Projects" Style="{StaticResource SectionTitleText}"/>
+                            <ListBox x:Name="RecentList" Grid.Row="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" MouseDoubleClick="RecentList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MinHeight="150">
+                                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4"><StackPanel.ContextMenu><ContextMenu><MenuItem Header="Remove from list" Click="RemoveRecentItem_Click" Tag="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconTrashGeometry}" Style="{StaticResource SmallIconPath}" Fill="{StaticResource DangerBrush}"/></MenuItem.Icon></MenuItem></ContextMenu></StackPanel.ContextMenu><TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/><TextBlock Text="{Binding FolderPath}" Style="{StaticResource SecondaryText}" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock x:Name="NoActiveProjectsText" Grid.Row="1" Text="No active projects." Style="{StaticResource SecondaryText}" Margin="8" Visibility="Collapsed"/>
+                            <TextBlock x:Name="NoRecentProjectsText" Grid.Row="1" Text="No recent projects." Style="{StaticResource SecondaryText}" Margin="8" Visibility="Collapsed"/>
                         </Grid>
                     </Border>
                     <Border Grid.Column="1" Style="{StaticResource PanelCardStyle}" Margin="6,0,0,12">
@@ -51,21 +51,10 @@
                     </Border>
                 </Grid>
                 <Grid Grid.Row="2">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" Style="{StaticResource PanelCardStyle}" Margin="0,0,6,0">
-                        <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                            <Border Grid.Row="0" Style="{StaticResource SectionDividerStyle}" Margin="0,0,0,8"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconFolder2OpenGeometry}" Style="{StaticResource SectionIconPath}"/><TextBlock Text="Recent Projects" Style="{StaticResource SectionTitleText}"/></StackPanel></Border>
-                            <ListBox x:Name="RecentList" Grid.Row="1" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource BorderBrush}" MouseDoubleClick="RecentList_MouseDoubleClick" SelectionChanged="RecentList_SelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MinHeight="150">
-                                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="4"><StackPanel.ContextMenu><ContextMenu><MenuItem Header="Remove from list" Click="RemoveRecentItem_Click" Tag="{Binding}"><MenuItem.Icon><Path Data="{StaticResource IconTrashGeometry}" Style="{StaticResource SmallIconPath}" Fill="{StaticResource DangerBrush}"/></MenuItem.Icon></MenuItem></ContextMenu></StackPanel.ContextMenu><TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/><TextBlock Text="{Binding FolderPath}" Style="{StaticResource SecondaryText}" FontSize="11" TextTrimming="CharacterEllipsis"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
-                            </ListBox>
-                        </Grid>
-                    </Border>
-                    <Border Grid.Column="1" Style="{StaticResource PanelCardStyle}" Margin="6,0,0,0"><StackPanel>
+                    <Border Grid.ColumnSpan="2" Style="{StaticResource PanelCardStyle}"><StackPanel>
                         <TextBlock Text="Quick Actions" Style="{StaticResource SectionTitleText}" Margin="0,0,0,8"/>
                         <Button x:Name="NewProjectButton" Style="{StaticResource PrimaryButton}" Click="NewProjectButton_Click" Margin="0,0,0,6"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconPlusCircleGeometry}" Style="{StaticResource SmallIconPath}" Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Margin="0,0,6,0"/><TextBlock Text="New Project..."/></StackPanel></Button>
                         <Button x:Name="OpenProjectButton" Style="{StaticResource SecondaryButton}" Click="OpenProjectButton_Click" Margin="0,0,0,6"><StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconFolder2OpenGeometry}" Style="{StaticResource SmallIconPath}" Fill="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=Foreground}" Margin="0,0,6,0"/><TextBlock Text="Open Project..."/></StackPanel></Button>
-                        <Button x:Name="OpenSelectedButton" Style="{StaticResource SecondaryButton}" Click="OpenSelectedButton_Click" Margin="0,0,0,6" IsEnabled="False">Open Selected Project</Button>
-                        <Button x:Name="RemoveSelectedButton" Style="{StaticResource DangerButton}" Click="RemoveSelectedButton_Click" Margin="0,0,0,6" IsEnabled="False">Remove Selected Project</Button>
                         <Button Style="{StaticResource SecondaryButton}" Click="ApplicationSettingsMenuItem_Click">Application Settings...</Button>
                     </StackPanel></Border>
                 </Grid>

@@ -54,7 +54,6 @@ public partial class MainWindow : Window
         RecentList.ItemsSource = _recentProjects;
         RefreshOverviewWidgets();
         BuildRecentProjectsMenu();
-        UpdateRecentSelectionState();
     }
 
     private void BuildRecentProjectsMenu()
@@ -83,18 +82,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private void UpdateRecentSelectionState()
-    {
-        var hasSelection = RecentList.SelectedItem is RecentProjectEntry;
-        OpenSelectedButton.IsEnabled = hasSelection;
-        RemoveSelectedButton.IsEnabled = hasSelection;
-    }
-
     private void RefreshOverviewWidgets()
     {
-        ActiveProjectsList.ItemsSource = _recentProjects;
-        NoActiveProjectsText.Visibility = _recentProjects.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        ActiveProjectsList.Visibility = _recentProjects.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        NoRecentProjectsText.Visibility = _recentProjects.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        RecentList.Visibility = _recentProjects.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         _recentReports = _recentProjects
             .SelectMany(entry => LoadOverviewReports(entry))
@@ -124,22 +115,9 @@ public partial class MainWindow : Window
             $"Report {ProjectLayout.FormatReportNumber(report.Number)} · {report.Date:MMMM d, yyyy} · {(report.Status == ReportStatus.Final ? "Final" : "Draft")}"));
     }
 
-    private void RecentList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateRecentSelectionState();
-    }
-
     private void RecentList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         OpenSelectedRecentProject();
-    }
-
-    private void ActiveProjectsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (ActiveProjectsList.SelectedItem is RecentProjectEntry entry)
-        {
-            OpenProjectFolder(entry.FolderPath);
-        }
     }
 
     private void RecentReportsList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -164,19 +142,6 @@ public partial class MainWindow : Window
             };
             window.ShowDialog();
             RefreshOverviewWidgets();
-        }
-    }
-
-    private void OpenSelectedButton_Click(object sender, RoutedEventArgs e)
-    {
-        OpenSelectedRecentProject();
-    }
-
-    private void RemoveSelectedButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (RecentList.SelectedItem is RecentProjectEntry entry)
-        {
-            RemoveRecentProject(entry);
         }
     }
 
