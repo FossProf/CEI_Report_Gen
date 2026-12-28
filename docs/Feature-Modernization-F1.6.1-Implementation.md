@@ -2,7 +2,7 @@
 
 ## Status
 
-**PARTIAL pending independent review.** F1.6.1 started from `c7f4bd1c5c882e0849a6ca7e0cdf3424ad5c5ed0` on `feature/application-modernization`. The corrective implementation is committed locally; this record is submitted for independent review after publication.
+**PARTIAL pending independent review.** F1.6.1 started from `c7f4bd1c5c882e0849a6ca7e0cdf3424ad5c5ed0` on `feature/application-modernization`. The corrective implementation commit is `7c01ad2be5f4d302fdf7111830a6a0a398d070eb`; this record is submitted for independent review.
 
 ## Review dispositions
 
@@ -46,6 +46,7 @@ TD-018 preserves the confirmed risk without Core changes. The proposed future co
 - Existing workflows, dependencies, Core services and schemas: unchanged.
 - Fresh 476-file artifact verification: expected 476, actual 476, missing 0, additional 0, size mismatches 0, SHA-256 mismatches 0.
 - Hosted Build 138: independently verified successful (run `52369777133`, job `161982663341`); dependency audit, locked restore, Debug/Release builds, Debug/Release smoke tests and standalone utility compilation all completed successfully. Hosted Build 138 recorded the pre-hardening 2,770-assertion baseline; the local corrective suite passed 2,783 assertions.
+- Hosted Build 139 for `7c01ad2be5f4d302fdf7111830a6a0a398d070eb`: independently verified successful (run `52372140025`, job `161990808440`); audit, locked restore, Debug/Release builds, Debug/Release smoke tests and standalone utility compilation all completed successfully. Both hosted smoke configurations passed **2,783 assertions**.
 
 ## Remaining limitations and UAT
 
