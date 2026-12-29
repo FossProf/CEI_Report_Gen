@@ -1,0 +1,25 @@
+# F1.9 — Frame Resizing and Visual Editing Guides
+
+## Status
+
+Implemented from accepted F1.8b commit `719132bdca453ce319606810245add10c61068f1` on `feature/application-modernization`. F1.8b acceptance was 28/28 PASS. F1.9a toolbox work is not implemented.
+
+## Implementation
+
+Workbench frame headers now render their registered titles and an edit-only grip. Edit mode exposes resize handles on every frame. Resize candidates are calculated from actual host column width and row height, validated through `LayoutEditSession` and `WorkbenchLayoutValidator`, and applied only on valid completion. Ctrl+Arrow moves the selected frame; Ctrl+Shift+Arrow resizes it. Minimum spans and workspace bounds remain authoritative, with no displacement or swapping.
+
+The existing pointer anchor and host-relative mapping are retained. The live frame/content instances are never recreated for candidate preview or resize. Invalid and cancelled resize operations preserve the prior candidate. The bounded edit-only destination row remains managed by `WorkbenchHost`.
+
+## Verification
+
+- Release smoke regression includes valid/invalid resize, minimum-span, outside-edit and rejected-state coverage; final count is recorded after the verification run.
+- STA visual/control-identity verification and the complete product-owner demonstration remain manual UAT concerns.
+- Dependency, lock-file and release-artifact protections remain unchanged and are rechecked for this slice.
+
+## Proposed F1.9a toolbox (not implemented)
+
+Before dynamic membership changes, introduce a stable widget registry with required/optional classification, available-versus-active state, workspace compatibility, explicit content ownership, lifecycle transactions, and versioned profile compatibility. Add/remove/recall must validate complete membership and roll back atomically. Existing `WorkbenchHost` assumes a fixed required frame set and unique content ownership; those limitations must be resolved before any toolbox controls are authorized.
+
+## UAT and rollback
+
+Product-owner UAT must mark PASS / FAIL / NOT TESTED for visible titles, editing guides, movement preview, valid/invalid feedback, resize handles, horizontal/vertical resizing, snapping, minimums, collision/bounds rejection, cancellation, keyboard resizing, stability, Apply/Cancel/Reset, content preservation, window sizes, scrolling, commands, shutdown and restart default layout. Revert the F1.9 commit on `feature/application-modernization`; do not begin F1.9a automatically.

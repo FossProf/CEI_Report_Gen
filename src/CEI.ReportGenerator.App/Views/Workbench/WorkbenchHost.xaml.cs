@@ -23,6 +23,10 @@ public partial class WorkbenchHost : UserControl
     public event EventHandler<FrameDragLifecycleEventArgs>? FrameDragStarted;
     public event EventHandler<FrameDragLifecycleEventArgs>? FrameDragCompleted;
     public event EventHandler<FrameDragLifecycleEventArgs>? FrameDragCancelled;
+    public event EventHandler<FrameResizeEventArgs>? ResizeDelta;
+    public event EventHandler<FrameDragLifecycleEventArgs>? ResizeStarted;
+    public event EventHandler<FrameDragLifecycleEventArgs>? ResizeCompleted;
+    public event EventHandler<FrameDragLifecycleEventArgs>? ResizeCancelled;
 
     public WorkbenchHost()
     {
@@ -34,6 +38,8 @@ public partial class WorkbenchHost : UserControl
     public IReadOnlyDictionary<string, WorkbenchFrame> FrameInstances => _frames;
 
     public IReadOnlyList<FramePlacement> CurrentPlacements => _workspace?.Placements ?? Array.Empty<FramePlacement>();
+    public double ColumnWidth => LayoutGrid.ColumnDefinitions.Count == 0 ? 0 : LayoutGrid.ActualWidth / LayoutGrid.ColumnDefinitions.Count;
+    public double GetRowHeight(int row) => row >= 0 && row < LayoutGrid.RowDefinitions.Count ? LayoutGrid.RowDefinitions[row].ActualHeight : 0;
 
     public bool ApplyLayout(WorkspaceDefinition workspace, IReadOnlyDictionary<string, UIElement> contentByFrameId)
     {
@@ -86,6 +92,10 @@ public partial class WorkbenchHost : UserControl
                     created.HeaderDragDelta += OnFrameHeaderDragDelta;
                     created.HeaderDragCompleted += OnFrameHeaderDragCompleted;
                     created.HeaderDragCancelled += OnFrameHeaderDragCancelled;
+                    created.ResizeStarted += OnFrameResizeStarted;
+                    created.ResizeDelta += OnFrameResizeDelta;
+                    created.ResizeCompleted += OnFrameResizeCompleted;
+                    created.ResizeCancelled += OnFrameResizeCancelled;
                     candidateFrames[placement.FrameId] = created;
                 }
             }
@@ -143,6 +153,7 @@ public partial class WorkbenchHost : UserControl
                 }
 
                 _frames = candidateFrames;
+                foreach (var frame in candidateFrames.Values) frame.SetEditVisuals(IsLayoutEditMode);
                 _workspace = workspace;
                 _contentByFrameId = contentByFrameId;
                 LastDiagnostic = resolution.Diagnostic;
@@ -281,6 +292,27 @@ public partial class WorkbenchHost : UserControl
         var id = _activeDragFrameId;
         _activeDragFrameId = null;
         FrameDragCancelled?.Invoke(this, new FrameDragLifecycleEventArgs(id));
+    }
+
+    private void OnFrameResizeStarted(object? sender, EventArgs args)
+    {
+        if (!IsLayoutEditMode || sender is not WorkbenchFrame frame) return;
+        ResizeStarted?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
+    }
+
+    private void OnFrameResizeDelta(object? sender, FrameResizeEventArgs args)
+    {
+        if (IsLayoutEditMode) ResizeDelta?.Invoke(this, args);
+    }
+
+    private void OnFrameResizeCompleted(object? sender, EventArgs args)
+    {
+        if (sender is WorkbenchFrame frame) ResizeCompleted?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
+    }
+
+    private void OnFrameResizeCancelled(object? sender, EventArgs args)
+    {
+        if (sender is WorkbenchFrame frame) ResizeCancelled?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
     }
 
     private bool CanOwnContent(string frameId, UIElement content, IReadOnlySet<string> candidateIds)

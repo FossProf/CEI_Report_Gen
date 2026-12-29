@@ -12,6 +12,7 @@ internal static class LayoutEditSessionChecks
         session.Reset();
         Assert(session.LastDiagnostic.Contains("only during", StringComparison.Ordinal), "Reset outside edit mode is rejected with a diagnostic");
         Assert(!session.TryMove(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 1), "movement outside edit mode is rejected");
+        Assert(!session.TryResize(OverviewWorkspaceDefinition.RecentProjectsFrameId, 7, 1), "resize outside edit mode is rejected");
         session.Begin();
         session.Begin();
         Assert(session.IsEditing, "layout edit mode begins explicitly");
@@ -27,6 +28,11 @@ internal static class LayoutEditSessionChecks
         Assert(!session.TryMove("unknown.frame", 0, 0), "unknown frame identities are rejected");
         Assert(session.LastDiagnostic.Contains("Unknown frame", StringComparison.Ordinal), "unknown frame rejection is diagnostic");
         Assert(session.CandidatePlacements.All(item => item.ColumnSpan == original.Single(before => before.FrameId == item.FrameId).ColumnSpan && item.RowSpan == original.Single(before => before.FrameId == item.FrameId).RowSpan), "movement preserves frame spans");
+        Assert(session.TryMove(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 2), "resize fixture returns to an open column range");
+        Assert(session.TryResize(OverviewWorkspaceDefinition.RecentProjectsFrameId, 8, 1), "valid horizontal resize is accepted");
+        Assert(!session.TryResize(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 1), "below-minimum resize is rejected");
+        Assert(!session.TryResize(OverviewWorkspaceDefinition.RecentProjectsFrameId, 13, 1), "out-of-bounds resize is rejected");
+        Assert(!session.TryResize(OverviewWorkspaceDefinition.QuickActionsFrameId, 12, 2), "overlapping resize is rejected");
         session.Cancel();
         Assert(!session.IsEditing && session.AppliedPlacements.SequenceEqual(original), "Cancel restores the pre-edit layout");
 

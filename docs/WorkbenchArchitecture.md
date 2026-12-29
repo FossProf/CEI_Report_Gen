@@ -32,6 +32,8 @@ F1.8a makes the header interaction transactional: start/delta/completion/cancel 
 
 F1.8b applies a valid completed drag through the same checked host pathway used by keyboard movement and Reset. The final pointer destination is revalidated with the captured pointer-to-frame anchor; failed or cancelled completion preserves the previous candidate without leaving edit mode.
 
+F1.9 adds visible registered frame titles, edit-only drag grips and resize handles. Resize candidates use actual host geometry and the same validator/session pathway as movement; Ctrl+Shift+Arrow is the keyboard resize equivalent. Preview remains non-persistent and does not reparent content. Dynamic widget membership remains deferred until a future toolbox contract resolves the host's fixed required-frame and unique-content ownership assumptions.
+
 ## Future contracts
 
 Normal mode keeps frames locked and interactive. A future Layout Edit Mode may expose drag/resize handles, grid feedback and save/cancel operations, but must operate only on presentation state. Future user-specific, versioned layout profiles must be stored separately from application settings, project JSON and report records. Unknown frames and invalid placements must recover to defaults.

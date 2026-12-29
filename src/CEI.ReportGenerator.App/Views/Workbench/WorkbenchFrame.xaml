@@ -2,14 +2,16 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              MinWidth="180" MinHeight="100">
-    <Border Style="{StaticResource PanelCardStyle}">
+    <Border x:Name="FrameBorder" Style="{StaticResource PanelCardStyle}">
         <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <Grid Margin="0,0,0,8">
-                <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitleText}"/>
+            <Grid Margin="0,0,0,8" MinHeight="24">
+                <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitleText}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock x:Name="DragGrip" Text="≡" FontSize="16" Foreground="#6B7280" HorizontalAlignment="Right" Margin="0,0,4,0" Visibility="Collapsed"/>
                 <Thumb x:Name="HeaderThumb" Background="Transparent"/>
             </Grid>
             <ContentPresenter x:Name="ContentPresenter" Grid.Row="1"/>
+            <Thumb x:Name="ResizeThumb" Grid.Row="1" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Visibility="Collapsed" Cursor="SizeNWSE"/>
         </Grid>
     </Border>
 </UserControl>

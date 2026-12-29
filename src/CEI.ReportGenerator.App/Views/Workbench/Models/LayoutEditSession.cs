@@ -51,6 +51,20 @@ public sealed class LayoutEditSession
         return true;
     }
 
+    public bool TryResize(string frameId, int columnSpan, int rowSpan)
+    {
+        if (!IsEditing) { LastDiagnostic = "Layout editing is not active."; return false; }
+        var current = CandidatePlacements.FirstOrDefault(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal));
+        if (current is null) { LastDiagnostic = $"Unknown frame identity '{frameId}'."; return false; }
+        var candidate = CandidatePlacements.Select(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal)
+            ? current with { ColumnSpan = columnSpan, RowSpan = rowSpan } : item).ToArray();
+        var validation = Validate(candidate);
+        if (!validation.IsValid) { LastDiagnostic = string.Join(" ", validation.Errors); return false; }
+        CandidatePlacements = candidate;
+        LastDiagnostic = string.Empty;
+        return true;
+    }
+
     public void Reset()
     {
         if (!IsEditing) { LastDiagnostic = "Reset is available only during layout editing."; return; }

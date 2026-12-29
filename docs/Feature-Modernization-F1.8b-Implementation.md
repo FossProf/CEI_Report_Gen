@@ -29,3 +29,5 @@ Automated tests cover model validation and state isolation. The requested end-to
 ## Isolation and rollback
 
 The application was published to a unique temporary directory with a synthetic test workspace; it was not installed or launched by this slice. No production data, installer or release package was accessed. Roll back the F1.8b commit on the feature branch; do not begin F1.9.
+
+F1.9 is the authorized follow-on slice; F1.9a toolbox development remains unauthorized.

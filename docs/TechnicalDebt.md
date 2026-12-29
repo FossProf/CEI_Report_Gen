@@ -28,6 +28,8 @@ F1.8a qualification: drag lifecycle, bounded destination-row mapping and model/h
 
 F1.8b qualification: completed drag synchronization is implemented and covered by the live host pathway, but full STA visual, pointer-capture-loss, focus and scrolling verification remains product-owner UAT work.
 
+F1.9 qualification: title/grip visibility and resize candidate validation are implemented, while full STA visual guide, resize-handle, focus, scrolling and pointer interaction verification remains product-owner UAT work. Toolbox membership changes and persistence remain deferred.
+
 ### TD-001 — Incomplete synthetic native advisory verification
 
 - **Category / origin:** Incomplete security verification; M11.5.2b.
