@@ -61,6 +61,8 @@ F1.6.2 startup-safety and responsive Overview evidence is recorded in [F1.6.2 Im
 F1.6.2a corrective verification and bounded-refresh evidence is recorded in [F1.6.2a Implementation](Feature-Modernization-F1.6.2a-Implementation.md).
 
 F1.7 shell and workspace navigation evidence is recorded in [F1.7 Implementation](Feature-Modernization-F1.7-Implementation.md).
+
+F1.7a navigation verification and closeout evidence is recorded in [F1.7a Implementation](Feature-Modernization-F1.7a-Implementation.md).
 # Documentation authority
 
 Active entry points are the repository `README.md`, this index, `QuickStart.md`, `DevelopmentGuidelines.md`, `Architecture.md`, `DeveloperArchitecture.md`, `Deployment.md`, `ReleaseGuide.md`, and `ProjectStructure.md`. `Technical-Modernization-*.md` and `releases/*.md` are historical evidence unless explicitly identified as current. The M12.1/M12.2 records preserve deferred release gates; the synthetic advisory fixture is suspended.

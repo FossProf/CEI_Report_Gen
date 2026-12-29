@@ -16,10 +16,19 @@ internal static class WorkspaceNavigationChecks
         Assert(!navigator.Activate("unknown") && navigator.ActiveWorkspaceId == "reports", "invalid workspace activation is rejected");
         Assert(navigator.Activate("reports") && navigator.ActiveWorkspaceId == "reports", "repeated activation preserves the active workspace");
         Assert(navigator.Activate("fieldNotes") && navigator.ActiveWorkspaceId == "fieldNotes", "registered workspaces can be switched");
-
-        var overviewContent = new object();
-        var contentByWorkspace = new Dictionary<string, object>(StringComparer.Ordinal) { ["overview"] = overviewContent };
-        Assert(ReferenceEquals(contentByWorkspace["overview"], overviewContent), "Overview content identity is preserved by the navigation contract");
+        AssertThrows(() => new WorkspaceNavigator(Array.Empty<WorkspaceDefinition>()), "empty workspace definitions are rejected");
+        AssertThrows(() => new WorkspaceNavigator([new WorkspaceDefinition("", "Empty", false)]), "empty workspace identifiers are rejected");
+        AssertThrows(() => new WorkspaceNavigator([new WorkspaceDefinition("  ", "Whitespace", false)]), "whitespace workspace identifiers are rejected");
+        AssertThrows(() => new WorkspaceNavigator([new WorkspaceDefinition("reports", "Reports", true), new WorkspaceDefinition("reports", "Duplicate", true)]), "duplicate workspace identifiers are rejected with ordinal comparison");
+        Assert(navigator.Activate("overview") && navigator.ActiveWorkspaceId == "overview", "production navigator returns to the existing Overview workspace instance");
         Assert(definitions.Single(definition => definition.Id == "overview").IsReserved == false && definitions.Where(definition => definition.IsReserved).Count() == 4, "reserved workspaces are explicit placeholders");
+    }
+
+    private static void AssertThrows(Action action, string message)
+    {
+        var thrown = false;
+        try { action(); }
+        catch (ArgumentException) { thrown = true; }
+        Assert(thrown, message);
     }
 }

@@ -23,7 +23,8 @@ public sealed class WorkspaceNavigator
     public WorkspaceNavigator(IEnumerable<WorkspaceDefinition> definitions)
     {
         var values = definitions.ToArray();
-        if (values.Length == 0 || values.Select(value => value.Id).Distinct(StringComparer.Ordinal).Count() != values.Length)
+        if (values.Length == 0 || values.Any(value => string.IsNullOrWhiteSpace(value.Id)) ||
+            values.Select(value => value.Id).Distinct(StringComparer.Ordinal).Count() != values.Length)
         {
             throw new ArgumentException("Workspace identities must be non-empty and unique.", nameof(definitions));
         }

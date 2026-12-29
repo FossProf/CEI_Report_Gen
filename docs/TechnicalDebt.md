@@ -20,6 +20,8 @@ Issue fields use these statuses: **OPEN**, **DEFERRED**, **BLOCKED**, **IN PROGR
 - **Resolution / criteria:** Met by the non-mutating summary API, bounded latest-request coordinator, identity validation and synthetic preservation/cancellation coverage. Filesystem calls already in progress cannot be forcefully interrupted; recent-project preference validation remains synchronous.
 - **Authority / resolution:** F1.6.2a implementation; independent technical review pending.
 
+F1.7a qualification: workspace switching retains TabItem/content ownership but normal WPF visual-tree attachment may raise `Loaded`/`Unloaded`; keyboard-focus retention and full MainWindow STA integration are not yet established. Workspace selection is intentionally not persisted.
+
 ### TD-001 — Incomplete synthetic native advisory verification
 
 - **Category / origin:** Incomplete security verification; M11.5.2b.
