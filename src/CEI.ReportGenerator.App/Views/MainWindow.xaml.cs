@@ -138,6 +138,7 @@ public partial class MainWindow : Window
         _resizeStartCandidate = _overviewLayoutEditSession.CandidatePlacements.ToArray();
         _keyboardLayoutFrameId = e.FrameId;
         LayoutFrameSelector.SelectedValue = e.FrameId;
+        OverviewWorkbench.BeginPointerResize(e.FrameId);
     }
 
     private void OverviewWorkbench_ResizeDelta(object? sender, FrameResizeEventArgs e)
@@ -167,7 +168,8 @@ public partial class MainWindow : Window
     {
         if (!_resizeActive) return;
         _resizeActive = false;
-        if (_resizeStart is not null && OverviewWorkbench.TryMapResize(_resizeStart, _resizeDeltaX, _resizeDeltaY, out var final) && _overviewLayoutEditSession.TryPropose(final, out var layout) && ApplyCandidate(layout))
+        var releasePointer = Mouse.GetPosition(OverviewWorkbench);
+        if (_resizeStart is not null && OverviewWorkbench.TryMapResizePointer(_resizeStart, releasePointer, out var final) && _overviewLayoutEditSession.TryPropose(final, out var layout) && ApplyCandidate(layout))
         {
             OverviewWorkbench.ClearPlacementPreview();
             WorkspaceStatus.Text = $"Layout edit: resized {e.FrameId}.";

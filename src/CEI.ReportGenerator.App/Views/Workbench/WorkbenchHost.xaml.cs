@@ -23,6 +23,9 @@ public partial class WorkbenchHost : UserControl
     private Brush GridGuideBrush => (Brush)FindResource("EditGridGuideBrush");
     private Border? _previewBorder;
     private string? _selectedFrameId;
+    private Point _resizeFrameOrigin;
+    private bool _hasResizeAnchor;
+    private string? _guideSignature;
 
     public bool IsLayoutEditMode { get; set; }
     public event EventHandler<FrameDragDeltaEventArgs>? FrameDragDelta;
@@ -38,6 +41,7 @@ public partial class WorkbenchHost : UserControl
     {
         InitializeComponent();
         LayoutGrid.SizeChanged += (_, _) => { if (IsLayoutEditMode) DrawEditGrid(); };
+        LayoutGrid.LayoutUpdated += (_, _) => { if (IsLayoutEditMode) RecalculateGuides(); };
     }
 
     public string LastDiagnostic { get; private set; } = string.Empty;
@@ -58,7 +62,7 @@ public partial class WorkbenchHost : UserControl
     public bool TryMapResize(FramePlacement start, double horizontalChange, double verticalChange, out FramePlacement proposed)
     {
         proposed = start;
-        if (!IsLayoutEditMode || ColumnWidth <= 0 || LayoutGrid.RowDefinitions.Count == 0) return false;
+        if (!IsLayoutEditMode || ColumnWidth <= 0 || LayoutGrid.RowDefinitions.Count == 0 || start.Column < 0 || start.Row < 0 || start.ColumnSpan <= 0 || start.RowSpan <= 0 || start.Column + start.ColumnSpan > LayoutGrid.ColumnDefinitions.Count || start.Row + start.RowSpan > LayoutGrid.RowDefinitions.Count) return false;
         var right = (start.Column + start.ColumnSpan) * ColumnWidth + horizontalChange;
         var bottom = 0d;
         for (var i = 0; i < start.Row + start.RowSpan && i < LayoutGrid.RowDefinitions.Count; i++) bottom += LayoutGrid.RowDefinitions[i].ActualHeight;
@@ -74,7 +78,34 @@ public partial class WorkbenchHost : UserControl
         }
         if (bottomRow < 0) return false;
         proposed = start with { ColumnSpan = rightColumn - start.Column, RowSpan = bottomRow - start.Row };
-        return true;
+        return proposed.ColumnSpan > 0 && proposed.RowSpan > 0 && proposed.Column + proposed.ColumnSpan <= LayoutGrid.ColumnDefinitions.Count && proposed.Row + proposed.RowSpan <= LayoutGrid.RowDefinitions.Count;
+    }
+
+    public bool TryMapResizePointer(FramePlacement start, Point hostPointer, out FramePlacement proposed)
+    {
+        proposed = start;
+        if (!_hasResizeAnchor || !IsLayoutEditMode || start.Column < 0 || start.Row < 0 || start.ColumnSpan <= 0 || start.RowSpan <= 0)
+            return false;
+        var gridPointer = TranslatePoint(hostPointer, LayoutGrid);
+        if (!double.IsFinite(gridPointer.X) || !double.IsFinite(gridPointer.Y) || gridPointer.X < 0 || gridPointer.Y < 0 || gridPointer.X > LayoutGrid.ActualWidth || gridPointer.Y > LayoutGrid.ActualHeight)
+            return false;
+        var right = gridPointer.X;
+        var bottom = gridPointer.Y;
+        if (!double.IsFinite(_resizeFrameOrigin.X) || !double.IsFinite(_resizeFrameOrigin.Y) || right <= _resizeFrameOrigin.X || bottom <= _resizeFrameOrigin.Y)
+            return false;
+        var columnWidth = ColumnWidth;
+        var rightColumn = (int)Math.Round(right / columnWidth, MidpointRounding.AwayFromZero);
+        var y = 0d;
+        var bottomRow = -1;
+        for (var i = 0; i < LayoutGrid.RowDefinitions.Count; i++)
+        {
+            y += LayoutGrid.RowDefinitions[i].ActualHeight;
+            if (bottom <= y) { bottomRow = i + 1; break; }
+        }
+        if (rightColumn <= start.Column || rightColumn > LayoutGrid.ColumnDefinitions.Count || bottomRow <= start.Row || bottomRow > LayoutGrid.RowDefinitions.Count)
+            return false;
+        proposed = start with { ColumnSpan = rightColumn - start.Column, RowSpan = bottomRow - start.Row };
+        return proposed.ColumnSpan > 0 && proposed.RowSpan > 0;
     }
 
     public bool ApplyLayout(WorkspaceDefinition workspace, IReadOnlyDictionary<string, UIElement> contentByFrameId)
@@ -249,6 +280,18 @@ public partial class WorkbenchHost : UserControl
         }
     }
 
+    public void BeginPointerResize(string frameId)
+    {
+        _hasResizeAnchor = false;
+        if (_frames.TryGetValue(frameId, out var frame))
+        {
+            _resizeFrameOrigin = frame.TranslatePoint(new Point(0, 0), LayoutGrid);
+            _hasResizeAnchor = true;
+        }
+    }
+
+    public void EndPointerResize() => _hasResizeAnchor = false;
+
     public bool TryMapPointer(string frameId, Point pointer, out int column, out int row)
     {
         var adjusted = _hasPointerAnchor ? new Point(pointer.X - _pointerAnchor.X, pointer.Y - _pointerAnchor.Y) : pointer;
@@ -310,7 +353,8 @@ public partial class WorkbenchHost : UserControl
         _previewBorder = null;
         var width = LayoutGrid.ActualWidth;
         var height = LayoutGrid.ActualHeight;
-        if (width <= 0 || height <= 0) return;
+        if (width <= 0 || height <= 0) { _guideSignature = null; return; }
+        _guideSignature = BuildGuideSignature();
         var columnWidth = width / Math.Max(1, LayoutGrid.ColumnDefinitions.Count);
         for (var i = 1; i < LayoutGrid.ColumnDefinitions.Count; i++)
             GuideCanvas.Children.Add(new Line { X1 = i * columnWidth, X2 = i * columnWidth, Y1 = 0, Y2 = height, Stroke = GridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
@@ -322,16 +366,30 @@ public partial class WorkbenchHost : UserControl
         }
     }
 
+    private void RecalculateGuides()
+    {
+        if (!IsLayoutEditMode) return;
+        var signature = BuildGuideSignature();
+        if (!string.Equals(signature, _guideSignature, StringComparison.Ordinal)) DrawEditGrid();
+    }
+
+    private string BuildGuideSignature()
+    {
+        return string.Join("|", LayoutGrid.ActualWidth.ToString("R", System.Globalization.CultureInfo.InvariantCulture), LayoutGrid.ActualHeight.ToString("R", System.Globalization.CultureInfo.InvariantCulture), string.Join(",", LayoutGrid.RowDefinitions.Select(row => row.ActualHeight.ToString("R", System.Globalization.CultureInfo.InvariantCulture))));
+    }
+
     private Rect? GetPlacementGeometry(FramePlacement placement)
     {
-        if (LayoutGrid.ActualWidth <= 0 || LayoutGrid.ColumnDefinitions.Count == 0 || placement.Column < 0 || placement.Row < 0) return null;
+        if (LayoutGrid.ActualWidth <= 0 || LayoutGrid.ColumnDefinitions.Count == 0 || LayoutGrid.RowDefinitions.Count == 0 || placement.Column < 0 || placement.Row < 0 || placement.ColumnSpan <= 0 || placement.RowSpan <= 0 || placement.Column >= LayoutGrid.ColumnDefinitions.Count || placement.Row >= LayoutGrid.RowDefinitions.Count || placement.Column + placement.ColumnSpan > LayoutGrid.ColumnDefinitions.Count || placement.Row + placement.RowSpan > LayoutGrid.RowDefinitions.Count) return null;
         var columnWidth = LayoutGrid.ActualWidth / LayoutGrid.ColumnDefinitions.Count;
         var x = placement.Column * columnWidth;
         var y = 0d;
         for (var i = 0; i < placement.Row && i < LayoutGrid.RowDefinitions.Count; i++) y += LayoutGrid.RowDefinitions[i].ActualHeight;
         var h = 0d;
         for (var i = placement.Row; i < placement.Row + placement.RowSpan && i < LayoutGrid.RowDefinitions.Count; i++) h += LayoutGrid.RowDefinitions[i].ActualHeight;
-        return new Rect(x, y, columnWidth * placement.ColumnSpan, h);
+        var width = columnWidth * placement.ColumnSpan;
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(width) || !double.IsFinite(h) || width <= 0 || h <= 0) return null;
+        return new Rect(x, y, width, h);
     }
 
     private void EnsureEditDestinationRow()
@@ -400,6 +458,7 @@ public partial class WorkbenchHost : UserControl
     private void OnFrameResizeStarted(object? sender, EventArgs args)
     {
         if (!IsLayoutEditMode || sender is not WorkbenchFrame frame) return;
+        BeginPointerResize(frame.FrameId);
         ResizeStarted?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
     }
 
@@ -410,12 +469,12 @@ public partial class WorkbenchHost : UserControl
 
     private void OnFrameResizeCompleted(object? sender, EventArgs args)
     {
-        if (sender is WorkbenchFrame frame) ResizeCompleted?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
+        if (sender is WorkbenchFrame frame) { ResizeCompleted?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId)); EndPointerResize(); }
     }
 
     private void OnFrameResizeCancelled(object? sender, EventArgs args)
     {
-        if (sender is WorkbenchFrame frame) ResizeCancelled?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
+        if (sender is WorkbenchFrame frame) { ResizeCancelled?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId)); EndPointerResize(); }
     }
 
     private bool CanOwnContent(string frameId, UIElement content, IReadOnlySet<string> candidateIds)

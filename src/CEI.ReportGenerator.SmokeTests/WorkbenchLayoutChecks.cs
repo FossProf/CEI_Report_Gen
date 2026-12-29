@@ -117,6 +117,16 @@ internal static class WorkbenchLayoutChecks
                 Assert(host.HasPlacementPreview, "actual host displays a noninteractive placement preview");
                 host.ClearPlacementPreview();
                 Assert(!host.HasPlacementPreview, "preview cleanup removes the actual host outline");
+                var validResizeStart = production.Placements[0];
+                Assert(!host.TryMapResize(validResizeStart with { ColumnSpan = 0 }, 0, 0, out _), "zero-span resize proposals are rejected before geometry mapping");
+                Assert(!host.TryMapResize(validResizeStart with { RowSpan = -1 }, 0, 0, out _), "negative-span resize proposals are rejected before geometry mapping");
+                host.ShowPlacementPreview(validResizeStart with { ColumnSpan = -1 }, false, "invalid span");
+                Assert(!host.HasPlacementPreview, "invalid preview geometry is cleared without constructing a negative Rect");
+                host.ShowPlacementPreview(validResizeStart with { RowSpan = 0 }, false, "invalid span");
+                Assert(!host.HasPlacementPreview, "zero-height preview geometry is rejected without an exception");
+                host.BeginPointerResize(validResizeStart.FrameId);
+                Assert(!host.TryMapResizePointer(validResizeStart, new Point(-10, -10), out _), "release outside the grid is rejected using the actual pointer");
+                host.EndPointerResize();
                 host.SetLayoutEditSurface(false);
                 Assert(host.VisibleRowCount == 2, "locked mode removes temporary edit geometry");
                 var loadedBeforeMove = loadedCount;

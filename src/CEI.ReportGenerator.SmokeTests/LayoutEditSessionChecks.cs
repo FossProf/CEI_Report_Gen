@@ -74,6 +74,8 @@ internal static class LayoutEditSessionChecks
         var resized = transaction.CandidatePlacements[0] with { RowSpan = 2 };
         Assert(transaction.TryPropose(resized, out var resizeProposal) && transaction.CandidatePlacements[0].RowSpan == 1, "vertical resize preview is non-mutating");
         Assert(transaction.TryApplyCandidate(resizeProposal, _ => true) && transaction.CandidatePlacements[0].RowSpan == 2, "valid vertical resize commits");
+        Assert(!transaction.TryPropose(transaction.CandidatePlacements[0] with { ColumnSpan = 0 }, out _) && transaction.CandidatePlacements[0].ColumnSpan == 6, "zero-column preview is rejected without mutating the candidate");
+        Assert(!transaction.TryPropose(transaction.CandidatePlacements[0] with { RowSpan = -1 }, out _) && transaction.CandidatePlacements[0].RowSpan == 2, "negative-row preview is rejected without mutating the candidate");
         var changed = transaction.CandidatePlacements.ToArray();
         Assert(!transaction.TryPropose(changed[0] with { Row = 1 }, out _) && transaction.CandidatePlacements.SequenceEqual(changed), "invalid final destination preserves prior candidate");
         Assert(transaction.TryPropose(changed[0] with { Row = 4 }, out _) && transaction.CandidatePlacements.SequenceEqual(changed), "cancel after valid intermediate proposal preserves candidate");
