@@ -63,5 +63,22 @@ internal static class LayoutEditSessionChecks
             new[] { original[0], original[1], new FramePlacement(OverviewWorkspaceDefinition.QuickActionsFrameId, 0, 0, 12, 1) })).IsValid, "overlap is rejected by the production validator");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
             new[] { original[0], original[1] })).IsValid, "required frame membership is rejected by the production validator");
+
+        var transaction = new LayoutEditSession(workspace);
+        transaction.Begin();
+        var before = transaction.CandidatePlacements.ToArray();
+        var moved = before[0] with { Row = 2 };
+        Assert(transaction.TryPropose(moved, out var proposal) && transaction.CandidatePlacements.SequenceEqual(before), "movement preview leaves the candidate unchanged");
+        Assert(!transaction.TryApplyCandidate(proposal, _ => false) && transaction.CandidatePlacements.SequenceEqual(before), "failed host application preserves candidate");
+        Assert(transaction.TryApplyCandidate(proposal, _ => true), "completed movement commits after host acceptance");
+        var resized = transaction.CandidatePlacements[0] with { RowSpan = 2 };
+        Assert(transaction.TryPropose(resized, out var resizeProposal) && transaction.CandidatePlacements[0].RowSpan == 1, "vertical resize preview is non-mutating");
+        Assert(transaction.TryApplyCandidate(resizeProposal, _ => true) && transaction.CandidatePlacements[0].RowSpan == 2, "valid vertical resize commits");
+        var changed = transaction.CandidatePlacements.ToArray();
+        Assert(!transaction.TryPropose(changed[0] with { Row = 1 }, out _) && transaction.CandidatePlacements.SequenceEqual(changed), "invalid final destination preserves prior candidate");
+        Assert(transaction.TryPropose(changed[0] with { Row = 4 }, out _) && transaction.CandidatePlacements.SequenceEqual(changed), "cancel after valid intermediate proposal preserves candidate");
+        Assert(transaction.CandidatePlacements is not FramePlacement[] && transaction.AppliedPlacements is not FramePlacement[], "exposed placement collections are not mutable arrays");
+        transaction.Cancel();
+        Assert(transaction.AppliedPlacements.SequenceEqual(before), "Cancel restores dimensions after nondefault resize");
     }
 }

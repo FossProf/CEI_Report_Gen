@@ -2,16 +2,25 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              MinWidth="180" MinHeight="100">
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="EditSelectedBorderBrush" Color="#B67C16"/>
+        <SolidColorBrush x:Key="EditFrameBorderBrush" Color="#305E9A"/>
+        <SolidColorBrush x:Key="EditResizeHandleBrush" Color="#305E9A"/>
+    </UserControl.Resources>
     <Border x:Name="FrameBorder" Style="{StaticResource PanelCardStyle}">
         <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Grid Margin="0,0,0,8" MinHeight="24">
                 <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitleText}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                 <TextBlock x:Name="DragGrip" Text="≡" FontSize="16" Foreground="#6B7280" HorizontalAlignment="Right" Margin="0,0,4,0" Visibility="Collapsed"/>
-                <Thumb x:Name="HeaderThumb" Background="Transparent"/>
+                <Thumb x:Name="HeaderThumb" Background="Transparent" IsHitTestVisible="False">
+                    <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template>
+                </Thumb>
             </Grid>
             <ContentPresenter x:Name="ContentPresenter" Grid.Row="1"/>
-            <Thumb x:Name="ResizeThumb" Grid.Row="1" Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="Transparent" Visibility="Collapsed" Cursor="SizeNWSE"/>
+            <Thumb x:Name="ResizeThumb" Grid.Row="1" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed" Cursor="SizeNWSE">
+                <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{StaticResource EditResizeHandleBrush}" BorderBrush="White" BorderThickness="2" CornerRadius="2"/></ControlTemplate></Thumb.Template>
+            </Thumb>
         </Grid>
     </Border>
 </UserControl>

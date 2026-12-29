@@ -109,6 +109,16 @@ internal static class WorkbenchLayoutChecks
                 var window = new Window { Content = host, Width = 980, Height = 720, ShowInTaskbar = false };
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                Assert(host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId].VisibleTitle == "Recent Projects" && host.FrameInstances[OverviewWorkspaceDefinition.QuickActionsFrameId].VisibleTitle == "Quick Actions", "registered titles remain in actual WPF frames");
+                host.SetLayoutEditSurface(true);
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                Assert(host.IsLayoutEditMode && host.VisibleRowCount >= 3, "edit mode exposes a vacant destination row");
+                host.ShowPlacementPreview(new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 2, 6, 1), true);
+                Assert(host.HasPlacementPreview, "actual host displays a noninteractive placement preview");
+                host.ClearPlacementPreview();
+                Assert(!host.HasPlacementPreview, "preview cleanup removes the actual host outline");
+                host.SetLayoutEditSurface(false);
+                Assert(host.VisibleRowCount == 2, "locked mode removes temporary edit geometry");
                 var loadedBeforeMove = loadedCount;
                 var unloadedBeforeMove = unloadedCount;
                 Assert(host.ApplyLayout(moved, replacedContents), "loaded host repositioning succeeds");

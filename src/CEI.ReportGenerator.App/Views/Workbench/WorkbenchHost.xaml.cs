@@ -18,10 +18,11 @@ public partial class WorkbenchHost : UserControl
     private IReadOnlyList<FramePlacement>? _dragStartPlacements;
     private Point _pointerAnchor;
     private bool _hasPointerAnchor;
-    private readonly Brush _validGuideBrush = new SolidColorBrush(Color.FromArgb(110, 34, 197, 94));
-    private readonly Brush _invalidGuideBrush = new SolidColorBrush(Color.FromArgb(110, 220, 38, 38));
-    private readonly Brush _gridGuideBrush = new SolidColorBrush(Color.FromArgb(90, 59, 130, 246));
+    private Brush ValidGuideBrush => (Brush)FindResource("EditValidGuideBrush");
+    private Brush InvalidGuideBrush => (Brush)FindResource("EditInvalidGuideBrush");
+    private Brush GridGuideBrush => (Brush)FindResource("EditGridGuideBrush");
     private Border? _previewBorder;
+    private string? _selectedFrameId;
 
     public bool IsLayoutEditMode { get; set; }
     public event EventHandler<FrameDragDeltaEventArgs>? FrameDragDelta;
@@ -36,15 +37,45 @@ public partial class WorkbenchHost : UserControl
     public WorkbenchHost()
     {
         InitializeComponent();
+        LayoutGrid.SizeChanged += (_, _) => { if (IsLayoutEditMode) DrawEditGrid(); };
     }
 
     public string LastDiagnostic { get; private set; } = string.Empty;
 
     public IReadOnlyDictionary<string, WorkbenchFrame> FrameInstances => _frames;
+    public bool HasPlacementPreview => _previewBorder is not null && GuideCanvas.Children.Contains(_previewBorder);
+    public int VisibleRowCount => LayoutGrid.RowDefinitions.Count;
+    public void SelectFrame(string frameId)
+    {
+        _selectedFrameId = frameId;
+        foreach (var pair in _frames) pair.Value.SetSelected(IsLayoutEditMode && pair.Key == frameId);
+    }
 
     public IReadOnlyList<FramePlacement> CurrentPlacements => _workspace?.Placements ?? Array.Empty<FramePlacement>();
     public double ColumnWidth => LayoutGrid.ColumnDefinitions.Count == 0 ? 0 : LayoutGrid.ActualWidth / LayoutGrid.ColumnDefinitions.Count;
     public double GetRowHeight(int row) => row >= 0 && row < LayoutGrid.RowDefinitions.Count ? LayoutGrid.RowDefinitions[row].ActualHeight : 0;
+
+    public bool TryMapResize(FramePlacement start, double horizontalChange, double verticalChange, out FramePlacement proposed)
+    {
+        proposed = start;
+        if (!IsLayoutEditMode || ColumnWidth <= 0 || LayoutGrid.RowDefinitions.Count == 0) return false;
+        var right = (start.Column + start.ColumnSpan) * ColumnWidth + horizontalChange;
+        var bottom = 0d;
+        for (var i = 0; i < start.Row + start.RowSpan && i < LayoutGrid.RowDefinitions.Count; i++) bottom += LayoutGrid.RowDefinitions[i].ActualHeight;
+        bottom += verticalChange;
+        if (right <= 0 || right > LayoutGrid.ActualWidth || bottom <= 0 || bottom > LayoutGrid.ActualHeight) return false;
+        var rightColumn = (int)Math.Round(right / ColumnWidth);
+        var y = 0d;
+        var bottomRow = -1;
+        for (var i = 0; i < LayoutGrid.RowDefinitions.Count; i++)
+        {
+            y += LayoutGrid.RowDefinitions[i].ActualHeight;
+            if (bottom <= y) { bottomRow = i + 1; break; }
+        }
+        if (bottomRow < 0) return false;
+        proposed = start with { ColumnSpan = rightColumn - start.Column, RowSpan = bottomRow - start.Row };
+        return true;
+    }
 
     public bool ApplyLayout(WorkspaceDefinition workspace, IReadOnlyDictionary<string, UIElement> contentByFrameId)
     {
@@ -159,6 +190,7 @@ public partial class WorkbenchHost : UserControl
 
                 _frames = candidateFrames;
                 foreach (var frame in candidateFrames.Values) frame.SetEditVisuals(IsLayoutEditMode);
+                if (IsLayoutEditMode && _selectedFrameId is not null && candidateFrames.TryGetValue(_selectedFrameId, out var selected)) selected.SetSelected(true);
                 _workspace = workspace;
                 _contentByFrameId = contentByFrameId;
                 LastDiagnostic = resolution.Diagnostic;
@@ -256,7 +288,7 @@ public partial class WorkbenchHost : UserControl
         }
 
         _previewBorder ??= new Border { IsHitTestVisible = false, BorderThickness = new Thickness(2), Padding = new Thickness(4) };
-        _previewBorder.BorderBrush = valid ? _validGuideBrush : _invalidGuideBrush;
+        _previewBorder.BorderBrush = valid ? ValidGuideBrush : InvalidGuideBrush;
         _previewBorder.Background = new SolidColorBrush(Color.FromArgb(25, valid ? (byte)34 : (byte)220, valid ? (byte)197 : (byte)38, valid ? (byte)94 : (byte)38));
         _previewBorder.Child = new TextBlock { Text = valid ? "Valid destination" : $"Invalid destination: {diagnostic ?? "rejected"}", Foreground = valid ? Brushes.DarkGreen : Brushes.DarkRed, FontSize = 11 };
         if (!GuideCanvas.Children.Contains(_previewBorder)) GuideCanvas.Children.Add(_previewBorder);
@@ -281,12 +313,12 @@ public partial class WorkbenchHost : UserControl
         if (width <= 0 || height <= 0) return;
         var columnWidth = width / Math.Max(1, LayoutGrid.ColumnDefinitions.Count);
         for (var i = 1; i < LayoutGrid.ColumnDefinitions.Count; i++)
-            GuideCanvas.Children.Add(new Line { X1 = i * columnWidth, X2 = i * columnWidth, Y1 = 0, Y2 = height, Stroke = _gridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
+            GuideCanvas.Children.Add(new Line { X1 = i * columnWidth, X2 = i * columnWidth, Y1 = 0, Y2 = height, Stroke = GridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
         var y = 0d;
         foreach (var row in LayoutGrid.RowDefinitions)
         {
             y += row.ActualHeight;
-            GuideCanvas.Children.Add(new Line { X1 = 0, X2 = width, Y1 = y, Y2 = y, Stroke = _gridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
+            GuideCanvas.Children.Add(new Line { X1 = 0, X2 = width, Y1 = y, Y2 = y, Stroke = GridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
         }
     }
 

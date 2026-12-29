@@ -32,6 +32,7 @@ public partial class WorkbenchFrame : UserControl
     }
 
     public string FrameId { get; }
+    public string VisibleTitle => TitleText.Text;
 
     public UIElement? ContentInstance => ContentPresenter.Content as UIElement;
 
@@ -49,8 +50,15 @@ public partial class WorkbenchFrame : UserControl
         DragGrip.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         HeaderThumb.IsHitTestVisible = editing;
         ResizeThumb.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
-        FrameBorder.BorderBrush = editing ? System.Windows.Media.Brushes.DodgerBlue : _normalBorderBrush;
+        FrameBorder.BorderBrush = editing ? (Brush)FindResource("EditFrameBorderBrush") : _normalBorderBrush;
         FrameBorder.BorderThickness = editing ? new Thickness(2) : new Thickness(1);
+    }
+
+    public void SetSelected(bool selected)
+    {
+        if (!selected) { SetEditVisuals(ResizeThumb.Visibility == Visibility.Visible); return; }
+        FrameBorder.BorderBrush = (Brush)FindResource("EditSelectedBorderBrush");
+        FrameBorder.BorderThickness = new Thickness(3);
     }
 
     public void UpdateContent(UIElement? content)

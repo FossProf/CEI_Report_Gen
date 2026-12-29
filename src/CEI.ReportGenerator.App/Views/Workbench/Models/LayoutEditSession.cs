@@ -11,7 +11,7 @@ public sealed class LayoutEditSession
         _workspace = workspace ?? throw new ArgumentNullException(nameof(workspace));
         var resolved = WorkbenchLayoutValidator.Resolve(workspace);
         if (!resolved.IsSuccess) throw new ArgumentException(resolved.Diagnostic, nameof(workspace));
-        _defaultPlacements = resolved.Placements.ToArray();
+        _defaultPlacements = Array.AsReadOnly(resolved.Placements.ToArray());
         _preEditPlacements = _defaultPlacements;
         AppliedPlacements = _defaultPlacements;
     }
@@ -19,13 +19,14 @@ public sealed class LayoutEditSession
     public bool IsEditing { get; private set; }
     public IReadOnlyList<FramePlacement> AppliedPlacements { get; private set; }
     public IReadOnlyList<FramePlacement> CandidatePlacements { get; private set; } = Array.Empty<FramePlacement>();
+    public IReadOnlyList<FramePlacement> DefaultPlacements => _defaultPlacements;
     public string LastDiagnostic { get; private set; } = string.Empty;
 
     public void Begin()
     {
         if (IsEditing) return;
         _preEditPlacements = AppliedPlacements.ToArray();
-        CandidatePlacements = _preEditPlacements.ToArray();
+        CandidatePlacements = Array.AsReadOnly(_preEditPlacements.ToArray());
         IsEditing = true;
         LastDiagnostic = string.Empty;
     }
@@ -46,7 +47,7 @@ public sealed class LayoutEditSession
             return false;
         }
 
-        CandidatePlacements = candidate;
+        CandidatePlacements = Array.AsReadOnly(candidate);
         LastDiagnostic = string.Empty;
         return true;
     }
@@ -60,7 +61,7 @@ public sealed class LayoutEditSession
             ? current with { ColumnSpan = columnSpan, RowSpan = rowSpan } : item).ToArray();
         var validation = Validate(candidate);
         if (!validation.IsValid) { LastDiagnostic = string.Join(" ", validation.Errors); return false; }
-        CandidatePlacements = candidate;
+        CandidatePlacements = Array.AsReadOnly(candidate);
         LastDiagnostic = string.Empty;
         return true;
     }
@@ -68,7 +69,7 @@ public sealed class LayoutEditSession
     public void Reset()
     {
         if (!IsEditing) { LastDiagnostic = "Reset is available only during layout editing."; return; }
-        CandidatePlacements = _defaultPlacements.ToArray();
+        CandidatePlacements = Array.AsReadOnly(_defaultPlacements.ToArray());
         LastDiagnostic = string.Empty;
     }
 
@@ -77,16 +78,16 @@ public sealed class LayoutEditSession
         if (!IsEditing) return;
         var validation = Validate(CandidatePlacements);
         if (!validation.IsValid) throw new InvalidOperationException(string.Join(" ", validation.Errors));
-        AppliedPlacements = CandidatePlacements.ToArray();
+        AppliedPlacements = Array.AsReadOnly(CandidatePlacements.ToArray());
         IsEditing = false;
-        CandidatePlacements = AppliedPlacements.ToArray();
+        CandidatePlacements = Array.AsReadOnly(AppliedPlacements.ToArray());
         LastDiagnostic = string.Empty;
     }
 
     public void Cancel()
     {
         if (!IsEditing) return;
-        AppliedPlacements = _preEditPlacements.ToArray();
+        AppliedPlacements = Array.AsReadOnly(_preEditPlacements.ToArray());
         CandidatePlacements = Array.Empty<FramePlacement>();
         IsEditing = false;
         LastDiagnostic = string.Empty;
@@ -105,11 +106,35 @@ public sealed class LayoutEditSession
             LastDiagnostic = string.Join(" ", validation.Errors);
             return false;
         }
-        CandidatePlacements = placements.ToArray();
+        CandidatePlacements = Array.AsReadOnly(placements.ToArray());
         LastDiagnostic = string.Empty;
         return true;
     }
 
     private LayoutValidationResult Validate(IReadOnlyList<FramePlacement> placements)
         => WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, placements, _workspace.ColumnCount));
+
+    public bool TryPropose(FramePlacement proposed, out IReadOnlyList<FramePlacement> layout)
+    {
+        layout = CandidatePlacements;
+        if (!IsEditing) { LastDiagnostic = "Layout editing is not active."; return false; }
+        if (!CandidatePlacements.Any(item => item.FrameId == proposed.FrameId)) { LastDiagnostic = $"Unknown frame identity '{proposed.FrameId}'."; return false; }
+        var items = CandidatePlacements.Select(item => item.FrameId == proposed.FrameId ? proposed : item).ToArray();
+        var result = Validate(items);
+        if (!result.IsValid) { LastDiagnostic = string.Join(" ", result.Errors); return false; }
+        layout = Array.AsReadOnly(items);
+        LastDiagnostic = string.Empty;
+        return true;
+    }
+
+    public bool TryApplyCandidate(IReadOnlyList<FramePlacement> proposed, Func<IReadOnlyList<FramePlacement>, bool> apply)
+    {
+        if (!IsEditing) { LastDiagnostic = "Layout editing is not active."; return false; }
+        var result = Validate(proposed);
+        if (!result.IsValid) { LastDiagnostic = string.Join(" ", result.Errors); return false; }
+        if (!apply(proposed)) { LastDiagnostic = "Visual layout application failed."; return false; }
+        CandidatePlacements = Array.AsReadOnly(proposed.ToArray());
+        LastDiagnostic = string.Empty;
+        return true;
+    }
 }
