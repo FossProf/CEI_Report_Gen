@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Controls.Primitives;
 using CEI.ReportGenerator.App.Views.Workbench.Models;
 
 namespace CEI.ReportGenerator.App.Views.Workbench;
@@ -9,6 +10,11 @@ namespace CEI.ReportGenerator.App.Views.Workbench;
 public partial class WorkbenchHost : UserControl
 {
     private Dictionary<string, WorkbenchFrame> _frames = new(StringComparer.Ordinal);
+    private WorkspaceDefinition? _workspace;
+    private IReadOnlyDictionary<string, UIElement> _contentByFrameId = new Dictionary<string, UIElement>(StringComparer.Ordinal);
+
+    public bool IsLayoutEditMode { get; set; }
+    public event EventHandler<FrameDragDeltaEventArgs>? FrameDragDelta;
 
     public WorkbenchHost()
     {
@@ -18,6 +24,8 @@ public partial class WorkbenchHost : UserControl
     public string LastDiagnostic { get; private set; } = string.Empty;
 
     public IReadOnlyDictionary<string, WorkbenchFrame> FrameInstances => _frames;
+
+    public IReadOnlyList<FramePlacement> CurrentPlacements => _workspace?.Placements ?? Array.Empty<FramePlacement>();
 
     public bool ApplyLayout(WorkspaceDefinition workspace, IReadOnlyDictionary<string, UIElement> contentByFrameId)
     {
@@ -59,9 +67,16 @@ public partial class WorkbenchHost : UserControl
             foreach (var placement in resolution.Placements)
             {
                 var definition = definitions[placement.FrameId];
-                candidateFrames[placement.FrameId] = _frames.TryGetValue(placement.FrameId, out var existing)
-                    ? existing
-                    : new WorkbenchFrame(definition.FrameId, definition.DisplayTitle, null);
+                if (_frames.TryGetValue(placement.FrameId, out var existing))
+                {
+                    candidateFrames[placement.FrameId] = existing;
+                }
+                else
+                {
+                    var created = new WorkbenchFrame(definition.FrameId, definition.DisplayTitle, null);
+                    created.HeaderDragDelta += OnFrameHeaderDragDelta;
+                    candidateFrames[placement.FrameId] = created;
+                }
             }
 
             var rowCount = resolution.Placements.Count == 0 ? 1 : resolution.Placements.Max(placement => placement.Row + placement.RowSpan);
@@ -117,6 +132,8 @@ public partial class WorkbenchHost : UserControl
                 }
 
                 _frames = candidateFrames;
+                _workspace = workspace;
+                _contentByFrameId = contentByFrameId;
                 LastDiagnostic = resolution.Diagnostic;
                 return true;
             }
@@ -144,6 +161,36 @@ public partial class WorkbenchHost : UserControl
             LastDiagnostic = $"Layout staging failed without changing the existing layout: {exception.Message}";
             return false;
         }
+    }
+
+    public bool ApplyPlacements(IReadOnlyList<FramePlacement> placements)
+    {
+        if (_workspace is null) return false;
+        return ApplyLayout(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, placements, _workspace.ColumnCount), _contentByFrameId);
+    }
+
+    public bool TryMapDrag(string frameId, double horizontalChange, double verticalChange, out int column, out int row)
+    {
+        column = row = 0;
+        if (_workspace is null || !_frames.TryGetValue(frameId, out var frame) || LayoutGrid.ColumnDefinitions.Count == 0) return false;
+        var point = frame.TranslatePoint(new Point(horizontalChange, verticalChange), LayoutGrid);
+        var columnWidth = LayoutGrid.ActualWidth / LayoutGrid.ColumnDefinitions.Count;
+        if (columnWidth <= 0) return false;
+        column = Math.Max(0, (int)(point.X / columnWidth));
+        var y = 0d;
+        for (var index = 0; index < LayoutGrid.RowDefinitions.Count; index++)
+        {
+            var height = LayoutGrid.RowDefinitions[index].ActualHeight;
+            if (point.Y <= y + height) { row = index; return true; }
+            y += height;
+        }
+        row = LayoutGrid.RowDefinitions.Count - 1;
+        return true;
+    }
+
+    private void OnFrameHeaderDragDelta(object? sender, FrameDragDeltaEventArgs args)
+    {
+        if (IsLayoutEditMode) FrameDragDelta?.Invoke(this, args);
     }
 
     private bool CanOwnContent(string frameId, UIElement content, IReadOnlySet<string> candidateIds)

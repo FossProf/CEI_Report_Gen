@@ -22,6 +22,8 @@ Issue fields use these statuses: **OPEN**, **DEFERRED**, **BLOCKED**, **IN PROGR
 
 F1.7a qualification: workspace switching retains TabItem/content ownership but normal WPF visual-tree attachment may raise `Loaded`/`Unloaded`; keyboard-focus retention and full MainWindow STA integration are not yet established. Workspace selection is intentionally not persisted.
 
+F1.8 qualification: positioning now has production editing-model coverage and a native header-drag path, but full STA visual feedback, keyboard focus behavior and manual drag usability remain product-owner UAT concerns. Layout persistence, resizing and collision displacement remain deferred.
+
 ### TD-001 — Incomplete synthetic native advisory verification
 
 - **Category / origin:** Incomplete security verification; M11.5.2b.

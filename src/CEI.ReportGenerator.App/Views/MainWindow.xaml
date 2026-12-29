@@ -32,7 +32,17 @@
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <Border Grid.Row="0" Style="{StaticResource SectionDividerStyle}" Padding="0,0,0,12">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconSpeedometer2Geometry}" Style="{StaticResource SectionIconPath}"/><TextBlock Text="Overview" Style="{StaticResource AppTitleText}"/></StackPanel>
+                                    <DockPanel>
+                                        <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconSpeedometer2Geometry}" Style="{StaticResource SectionIconPath}"/><TextBlock Text="Overview" Style="{StaticResource AppTitleText}"/></StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button x:Name="EditLayoutButton" Content="Edit Layout" Click="EditLayoutButton_Click" Margin="8,0,0,0" Padding="10,4"/>
+                                            <StackPanel x:Name="LayoutEditPanel" Orientation="Horizontal" Visibility="Collapsed">
+                                                <Button Content="Apply" Click="ApplyLayoutButton_Click" Margin="6,0,0,0" Padding="10,4"/>
+                                                <Button Content="Cancel" Click="CancelLayoutButton_Click" Margin="6,0,0,0" Padding="10,4"/>
+                                                <Button Content="Reset" Click="ResetLayoutButton_Click" Margin="6,0,0,0" Padding="10,4"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DockPanel>
                                     <TextBlock Text="Your projects, reports and common actions in one place." Style="{StaticResource SecondaryText}" Margin="0,6,0,0"/>
                                 </StackPanel>
                             </Border>

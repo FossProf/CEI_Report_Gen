@@ -10,6 +10,8 @@ Starting commit: `2e8a6800d6258e36cc39aacaf42ecaefca01dad0`. This corrective sli
 - `WorkspaceNavigationChecks` uses production `WorkspaceRegistry`/`WorkspaceNavigator` coverage for literal five-ID/display-name contracts, default Overview, valid/invalid/repeated/switch activation, reserved classification and invalid-definition rejection. Full `MainWindow` STA visual-tree integration remains a documented limitation.
 - The shell uses one native `TabControl` with five retained `TabItem` instances. Tab content is created once and remains owned by its TabItem; switching changes visual-tree attachment and may produce normal WPF `Loaded`/`Unloaded` events. Continuous attachment and keyboard-focus retention are not claimed. No refresh is requested by tab switching.
 
+The dependency inventory correction is twelve physical tracked files: six `packages.lock.json` files and six `packages.win-x64.lock.json` files.
+
 ## Acceptance reconciliation
 
 The 20/20 F1.7 UAT result was provided directly by the user in chat (“all uat tests pass”) on December 28, 2026 and is recorded as explicit product-owner acceptance. It is distinct from automated regression results and hosted CI status. F1.6 acceptance remains 24 PASS, 0 FAIL, 0 NOT TESTED.

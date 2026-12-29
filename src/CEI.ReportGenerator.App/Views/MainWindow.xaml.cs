@@ -11,6 +11,7 @@ using CEI.ReportGenerator.Core.Models;
 using CEI.ReportGenerator.Core.Services;
 using CEI.ReportGenerator.App.Views.Workbench.Frames;
 using CEI.ReportGenerator.App.Views.Workbench.Models;
+using CEI.ReportGenerator.App.Views.Workbench;
 using Microsoft.Win32;
 
 namespace CEI.ReportGenerator.App.Views;
@@ -22,10 +23,12 @@ public partial class MainWindow : Window
     private readonly QuickActionsFrame _quickActionsFrame = new();
     private readonly OverviewRefreshCoordinator _overviewRefreshCoordinator = new();
     private readonly WorkspaceNavigator _workspaceNavigator = new(WorkspaceRegistry.CreateDefault());
+    private readonly LayoutEditSession _overviewLayoutEditSession = new(OverviewWorkspaceDefinition.Create());
     private List<RecentProjectEntry> _recentProjects = new();
     private List<OverviewReportItem> _recentReports = new();
     private bool _startupReopenAttempted;
     private bool _isClosing;
+    private string _keyboardLayoutFrameId = OverviewWorkspaceDefinition.RecentProjectsFrameId;
 
     public MainWindow()
     {
@@ -44,12 +47,23 @@ public partial class MainWindow : Window
         _quickActionsFrame.SettingsRequested += (_, _) => OpenApplicationSettings();
 
         var workspace = OverviewWorkspaceDefinition.Create();
+        OverviewWorkbench.FrameDragDelta += OverviewWorkbench_FrameDragDelta;
         OverviewWorkbench.ApplyLayout(workspace, new Dictionary<string, UIElement>
         {
             [OverviewWorkspaceDefinition.RecentProjectsFrameId] = _recentProjectsFrame,
             [OverviewWorkspaceDefinition.RecentReportsFrameId] = _recentReportsFrame,
             [OverviewWorkspaceDefinition.QuickActionsFrameId] = _quickActionsFrame
         });
+    }
+
+    private void OverviewWorkbench_FrameDragDelta(object? sender, FrameDragDeltaEventArgs e)
+    {
+        if (!_overviewLayoutEditSession.IsEditing || !OverviewWorkbench.TryMapDrag(e.FrameId, e.HorizontalChange, e.VerticalChange, out var column, out var row)) return;
+        if (_overviewLayoutEditSession.TryMove(e.FrameId, column, row))
+        {
+            OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.CandidatePlacements);
+            WorkspaceStatus.Text = $"Layout edit: {e.FrameId} preview at column {column}, row {row}.";
+        }
     }
 
     private void ConfigureWorkspaceNavigation()
@@ -82,6 +96,13 @@ public partial class MainWindow : Window
     {
         if (e.Source != WorkspaceTabs || WorkspaceTabs.SelectedItem is not TabItem tab || tab.Tag is not string workspaceId)
         {
+            return;
+        }
+
+        if (_overviewLayoutEditSession.IsEditing && !string.Equals(workspaceId, "overview", StringComparison.Ordinal))
+        {
+            WorkspaceTabs.SelectedItem = OverviewTab;
+            WorkspaceStatus.Text = "Finish Layout Edit mode with Apply or Cancel before switching workspaces.";
             return;
         }
 
@@ -130,7 +151,60 @@ public partial class MainWindow : Window
         {
             OpenApplicationSettings();
             e.Handled = true;
+            return;
         }
+
+        if (_overviewLayoutEditSession.IsEditing && Keyboard.Modifiers == ModifierKeys.Control &&
+            e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+        {
+            var placement = _overviewLayoutEditSession.CandidatePlacements.Single(item => item.FrameId == _keyboardLayoutFrameId);
+            var column = placement.Column + (e.Key == Key.Left ? -1 : e.Key == Key.Right ? 1 : 0);
+            var row = placement.Row + (e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0);
+            if (_overviewLayoutEditSession.TryMove(_keyboardLayoutFrameId, column, row))
+            {
+                OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.CandidatePlacements);
+                WorkspaceStatus.Text = "Layout edit: moved Recent Projects with Ctrl+Arrow.";
+            }
+            e.Handled = true;
+        }
+    }
+
+    private void EditLayoutButton_Click(object sender, RoutedEventArgs e)
+    {
+        _overviewLayoutEditSession.Begin();
+        OverviewWorkbench.IsLayoutEditMode = true;
+        LayoutEditPanel.Visibility = Visibility.Visible;
+        EditLayoutButton.Visibility = Visibility.Collapsed;
+        WorkspaceStatus.Text = "Layout edit mode: use Apply, Cancel, Reset, or Ctrl+Arrow for Recent Projects.";
+    }
+
+    private void ApplyLayoutButton_Click(object sender, RoutedEventArgs e)
+    {
+        _overviewLayoutEditSession.Apply();
+        OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.AppliedPlacements);
+        ExitLayoutEditMode("Layout applied for this session.");
+    }
+
+    private void CancelLayoutButton_Click(object sender, RoutedEventArgs e)
+    {
+        _overviewLayoutEditSession.Cancel();
+        OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.AppliedPlacements);
+        ExitLayoutEditMode("Layout changes cancelled.");
+    }
+
+    private void ResetLayoutButton_Click(object sender, RoutedEventArgs e)
+    {
+        _overviewLayoutEditSession.Reset();
+        OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.CandidatePlacements);
+        WorkspaceStatus.Text = "Layout edit mode: default layout previewed; Apply or Cancel.";
+    }
+
+    private void ExitLayoutEditMode(string status)
+    {
+        LayoutEditPanel.Visibility = Visibility.Collapsed;
+        EditLayoutButton.Visibility = Visibility.Visible;
+        OverviewWorkbench.IsLayoutEditMode = false;
+        WorkspaceStatus.Text = status;
     }
 
     private void RefreshRecentProjects()

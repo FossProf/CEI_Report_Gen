@@ -5,7 +5,10 @@
     <Border Style="{StaticResource PanelCardStyle}">
         <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitleText}" Margin="0,0,0,8"/>
+            <Grid Margin="0,0,0,8">
+                <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitleText}"/>
+                <Thumb x:Name="HeaderThumb" Background="Transparent"/>
+            </Grid>
             <ContentPresenter x:Name="ContentPresenter" Grid.Row="1"/>
         </Grid>
     </Border>
