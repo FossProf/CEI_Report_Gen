@@ -1,5 +1,8 @@
 <UserControl x:Class="CEI.ReportGenerator.App.Views.Workbench.WorkbenchHost"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Grid x:Name="LayoutGrid"/>
+    <Grid>
+        <Grid x:Name="LayoutGrid"/>
+        <Canvas x:Name="GuideCanvas" IsHitTestVisible="False" Visibility="Collapsed"/>
+    </Grid>
 </UserControl>

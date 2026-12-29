@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Shapes;
 using CEI.ReportGenerator.App.Views.Workbench.Models;
 
 namespace CEI.ReportGenerator.App.Views.Workbench;
@@ -17,6 +18,10 @@ public partial class WorkbenchHost : UserControl
     private IReadOnlyList<FramePlacement>? _dragStartPlacements;
     private Point _pointerAnchor;
     private bool _hasPointerAnchor;
+    private readonly Brush _validGuideBrush = new SolidColorBrush(Color.FromArgb(110, 34, 197, 94));
+    private readonly Brush _invalidGuideBrush = new SolidColorBrush(Color.FromArgb(110, 220, 38, 38));
+    private readonly Brush _gridGuideBrush = new SolidColorBrush(Color.FromArgb(90, 59, 130, 246));
+    private Border? _previewBorder;
 
     public bool IsLayoutEditMode { get; set; }
     public event EventHandler<FrameDragDeltaEventArgs>? FrameDragDelta;
@@ -222,6 +227,9 @@ public partial class WorkbenchHost : UserControl
     {
         if (enabled == IsLayoutEditMode) return;
         IsLayoutEditMode = enabled;
+        foreach (var frame in _frames.Values) frame.SetEditVisuals(enabled);
+        GuideCanvas.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        if (enabled) DrawEditGrid(); else ClearPlacementPreview();
         if (_workspace is null) return;
         var current = _workspace.Placements.ToArray();
         ApplyLayout(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, current, _workspace.ColumnCount), _contentByFrameId);
@@ -229,6 +237,69 @@ public partial class WorkbenchHost : UserControl
             LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
         else if (!enabled && LayoutGrid.RowDefinitions.Count > current.Max(p => p.Row + p.RowSpan))
             LayoutGrid.RowDefinitions.RemoveAt(LayoutGrid.RowDefinitions.Count - 1);
+        if (enabled) DrawEditGrid();
+    }
+
+    public void ShowPlacementPreview(FramePlacement? placement, bool valid, string? diagnostic = null)
+    {
+        if (!IsLayoutEditMode || placement is null)
+        {
+            ClearPlacementPreview();
+            return;
+        }
+
+        var geometry = GetPlacementGeometry(placement);
+        if (geometry is null)
+        {
+            ClearPlacementPreview();
+            return;
+        }
+
+        _previewBorder ??= new Border { IsHitTestVisible = false, BorderThickness = new Thickness(2), Padding = new Thickness(4) };
+        _previewBorder.BorderBrush = valid ? _validGuideBrush : _invalidGuideBrush;
+        _previewBorder.Background = new SolidColorBrush(Color.FromArgb(25, valid ? (byte)34 : (byte)220, valid ? (byte)197 : (byte)38, valid ? (byte)94 : (byte)38));
+        _previewBorder.Child = new TextBlock { Text = valid ? "Valid destination" : $"Invalid destination: {diagnostic ?? "rejected"}", Foreground = valid ? Brushes.DarkGreen : Brushes.DarkRed, FontSize = 11 };
+        if (!GuideCanvas.Children.Contains(_previewBorder)) GuideCanvas.Children.Add(_previewBorder);
+        Canvas.SetLeft(_previewBorder, geometry.Value.Left);
+        Canvas.SetTop(_previewBorder, geometry.Value.Top);
+        _previewBorder.Width = geometry.Value.Width;
+        _previewBorder.Height = geometry.Value.Height;
+    }
+
+    public void ClearPlacementPreview()
+    {
+        if (_previewBorder is not null) GuideCanvas.Children.Remove(_previewBorder);
+        _previewBorder = null;
+    }
+
+    private void DrawEditGrid()
+    {
+        GuideCanvas.Children.Clear();
+        _previewBorder = null;
+        var width = LayoutGrid.ActualWidth;
+        var height = LayoutGrid.ActualHeight;
+        if (width <= 0 || height <= 0) return;
+        var columnWidth = width / Math.Max(1, LayoutGrid.ColumnDefinitions.Count);
+        for (var i = 1; i < LayoutGrid.ColumnDefinitions.Count; i++)
+            GuideCanvas.Children.Add(new Line { X1 = i * columnWidth, X2 = i * columnWidth, Y1 = 0, Y2 = height, Stroke = _gridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
+        var y = 0d;
+        foreach (var row in LayoutGrid.RowDefinitions)
+        {
+            y += row.ActualHeight;
+            GuideCanvas.Children.Add(new Line { X1 = 0, X2 = width, Y1 = y, Y2 = y, Stroke = _gridGuideBrush, StrokeDashArray = new DoubleCollection { 2, 4 }, StrokeThickness = 1 });
+        }
+    }
+
+    private Rect? GetPlacementGeometry(FramePlacement placement)
+    {
+        if (LayoutGrid.ActualWidth <= 0 || LayoutGrid.ColumnDefinitions.Count == 0 || placement.Column < 0 || placement.Row < 0) return null;
+        var columnWidth = LayoutGrid.ActualWidth / LayoutGrid.ColumnDefinitions.Count;
+        var x = placement.Column * columnWidth;
+        var y = 0d;
+        for (var i = 0; i < placement.Row && i < LayoutGrid.RowDefinitions.Count; i++) y += LayoutGrid.RowDefinitions[i].ActualHeight;
+        var h = 0d;
+        for (var i = placement.Row; i < placement.Row + placement.RowSpan && i < LayoutGrid.RowDefinitions.Count; i++) h += LayoutGrid.RowDefinitions[i].ActualHeight;
+        return new Rect(x, y, columnWidth * placement.ColumnSpan, h);
     }
 
     private void EnsureEditDestinationRow()

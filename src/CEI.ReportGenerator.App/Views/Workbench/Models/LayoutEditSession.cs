@@ -92,9 +92,22 @@ public sealed class LayoutEditSession
         LastDiagnostic = string.Empty;
     }
 
-    public void RestoreCandidate(IReadOnlyList<FramePlacement> placements)
+    public bool RestoreCandidate(IReadOnlyList<FramePlacement> placements)
     {
+        if (!IsEditing)
+        {
+            LastDiagnostic = "Candidate restoration is available only during layout editing.";
+            return false;
+        }
+        var validation = Validate(placements);
+        if (!validation.IsValid)
+        {
+            LastDiagnostic = string.Join(" ", validation.Errors);
+            return false;
+        }
         CandidatePlacements = placements.ToArray();
+        LastDiagnostic = string.Empty;
+        return true;
     }
 
     private LayoutValidationResult Validate(IReadOnlyList<FramePlacement> placements)

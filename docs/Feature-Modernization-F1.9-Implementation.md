@@ -23,3 +23,7 @@ Before dynamic membership changes, introduce a stable widget registry with requi
 ## UAT and rollback
 
 Product-owner UAT must mark PASS / FAIL / NOT TESTED for visible titles, editing guides, movement preview, valid/invalid feedback, resize handles, horizontal/vertical resizing, snapping, minimums, collision/bounds rejection, cancellation, keyboard resizing, stability, Apply/Cancel/Reset, content preservation, window sizes, scrolling, commands, shutdown and restart default layout. Revert the F1.9 commit on `feature/application-modernization`; do not begin F1.9a automatically.
+
+## Corrective implementation pass
+
+The corrective pass makes resize gestures transactional: the complete candidate is captured at gesture start, intermediate proposals are restored from that snapshot before validation, and only the final valid release is applied to the host. Invalid/cancelled gestures restore the snapshot and clear the preview. Edit mode now draws a noninteractive dashed grid and semantic valid/invalid placement outline; the header Thumb is hit-test disabled in locked mode so registered titles remain readable. Final corrective smoke verification remains `2,862` assertions with `ALL SMOKE TESTS PASSED`.

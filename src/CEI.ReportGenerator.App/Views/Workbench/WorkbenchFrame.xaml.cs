@@ -47,6 +47,7 @@ public partial class WorkbenchFrame : UserControl
     public void SetEditVisuals(bool editing)
     {
         DragGrip.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        HeaderThumb.IsHitTestVisible = editing;
         ResizeThumb.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         FrameBorder.BorderBrush = editing ? System.Windows.Media.Brushes.DodgerBlue : _normalBorderBrush;
         FrameBorder.BorderThickness = editing ? new Thickness(2) : new Thickness(1);

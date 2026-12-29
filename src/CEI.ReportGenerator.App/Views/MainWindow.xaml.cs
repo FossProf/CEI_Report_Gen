@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private bool _resizeActive;
     private double _resizeDeltaX;
     private double _resizeDeltaY;
+    private IReadOnlyList<FramePlacement>? _resizeStartCandidate;
 
     public MainWindow()
     {
@@ -85,6 +86,7 @@ public partial class MainWindow : Window
         var validation = WorkbenchLayoutValidator.Validate(new CEI.ReportGenerator.App.Views.Workbench.Models.WorkspaceDefinition(OverviewWorkspaceDefinition.WorkspaceId,
             OverviewWorkspaceDefinition.Create().Frames, _overviewLayoutEditSession.CandidatePlacements.Select(item => item.FrameId == e.FrameId ? candidate : item).ToArray()));
         _layoutPointerCandidate = validation.IsValid ? candidate : null;
+        OverviewWorkbench.ShowPlacementPreview(candidate, validation.IsValid, string.Join(" ", validation.Errors));
         WorkspaceStatus.Text = validation.IsValid
             ? $"Layout preview: {e.FrameId} at column {column}, row {row}. Release to apply."
             : $"Layout preview rejected: {string.Join(" ", validation.Errors)}";
@@ -95,6 +97,7 @@ public partial class MainWindow : Window
         if (!_overviewLayoutEditSession.IsEditing) return;
         _layoutPointerActive = true;
         _layoutPointerCandidate = null;
+        OverviewWorkbench.ClearPlacementPreview();
         _keyboardLayoutFrameId = e.FrameId;
         OverviewWorkbench.BeginPointerDrag(e.FrameId);
         LayoutFrameSelector.SelectedValue = e.FrameId;
@@ -122,6 +125,7 @@ public partial class MainWindow : Window
     {
         _layoutPointerActive = false;
         _layoutPointerCandidate = null;
+        OverviewWorkbench.ClearPlacementPreview();
         WorkspaceStatus.Text = "Layout edit: drag cancelled; previous candidate preserved.";
     }
 
@@ -131,6 +135,7 @@ public partial class MainWindow : Window
         _resizeActive = true;
         _resizeDeltaX = _resizeDeltaY = 0;
         _resizeStart = _overviewLayoutEditSession.CandidatePlacements.SingleOrDefault(item => item.FrameId == e.FrameId);
+        _resizeStartCandidate = _overviewLayoutEditSession.CandidatePlacements.ToArray();
         _keyboardLayoutFrameId = e.FrameId;
         LayoutFrameSelector.SelectedValue = e.FrameId;
     }
@@ -145,27 +150,52 @@ public partial class MainWindow : Window
         if (columnWidth <= 0 || rowHeight <= 0) return;
         var proposedColumns = _resizeStart.ColumnSpan + (int)Math.Round(_resizeDeltaX / columnWidth);
         var proposedRows = _resizeStart.RowSpan + (int)Math.Round(_resizeDeltaY / rowHeight);
+        _overviewLayoutEditSession.RestoreCandidate(_resizeStartCandidate!);
         if (_overviewLayoutEditSession.TryResize(e.FrameId, proposedColumns, proposedRows))
+        {
+            OverviewWorkbench.ShowPlacementPreview(_overviewLayoutEditSession.CandidatePlacements.Single(item => item.FrameId == e.FrameId), true);
             WorkspaceStatus.Text = $"Layout preview: resized {e.FrameId} to {proposedColumns}×{proposedRows}. Release to apply.";
+        }
         else
+        {
+            OverviewWorkbench.ShowPlacementPreview(_resizeStart, false, _overviewLayoutEditSession.LastDiagnostic);
             WorkspaceStatus.Text = $"Resize rejected: {_overviewLayoutEditSession.LastDiagnostic}";
+        }
     }
 
     private void OverviewWorkbench_ResizeCompleted(object? sender, FrameDragLifecycleEventArgs e)
     {
         if (!_resizeActive) return;
         _resizeActive = false;
-        if (!OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.CandidatePlacements))
-            WorkspaceStatus.Text = $"Resize host update failed: {OverviewWorkbench.LastDiagnostic}";
-        else
+        var startCandidate = _resizeStartCandidate ?? _overviewLayoutEditSession.CandidatePlacements.ToArray();
+        _overviewLayoutEditSession.RestoreCandidate(startCandidate);
+        var final = _resizeStart is null ? null : _resizeStart with
+        {
+            ColumnSpan = _resizeStart.ColumnSpan + (int)Math.Round(_resizeDeltaX / Math.Max(1, OverviewWorkbench.ColumnWidth)),
+            RowSpan = _resizeStart.RowSpan + (int)Math.Round(_resizeDeltaY / Math.Max(1, OverviewWorkbench.GetRowHeight(_resizeStart.Row)))
+        };
+        if (final is not null && _overviewLayoutEditSession.TryResize(e.FrameId, final.ColumnSpan, final.RowSpan) && OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.CandidatePlacements))
+        {
+            OverviewWorkbench.ClearPlacementPreview();
             WorkspaceStatus.Text = $"Layout edit: resized {e.FrameId}.";
+        }
+        else
+        {
+            _overviewLayoutEditSession.RestoreCandidate(startCandidate);
+            OverviewWorkbench.ClearPlacementPreview();
+            WorkspaceStatus.Text = $"Resize host update failed: {OverviewWorkbench.LastDiagnostic}";
+        }
         _resizeStart = null;
+        _resizeStartCandidate = null;
     }
 
     private void OverviewWorkbench_ResizeCancelled(object? sender, FrameDragLifecycleEventArgs e)
     {
         _resizeActive = false;
+        if (_resizeStartCandidate is not null) _overviewLayoutEditSession.RestoreCandidate(_resizeStartCandidate);
+        OverviewWorkbench.ClearPlacementPreview();
         _resizeStart = null;
+        _resizeStartCandidate = null;
         WorkspaceStatus.Text = "Layout edit: resize cancelled; previous candidate preserved.";
     }
 
@@ -344,6 +374,10 @@ public partial class MainWindow : Window
         EditLayoutButton.Visibility = Visibility.Visible;
         _layoutPointerActive = false;
         _layoutPointerCandidate = null;
+        _resizeActive = false;
+        _resizeStart = null;
+        _resizeStartCandidate = null;
+        OverviewWorkbench.ClearPlacementPreview();
         OverviewWorkbench.SetLayoutEditSurface(false);
         WorkspaceStatus.Text = status;
     }
