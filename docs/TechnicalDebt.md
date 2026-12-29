@@ -24,6 +24,8 @@ F1.7a qualification: workspace switching retains TabItem/content ownership but n
 
 F1.8 qualification: positioning now has production editing-model coverage and a native header-drag path, but full STA visual feedback, keyboard focus behavior and manual drag usability remain product-owner UAT concerns. Layout persistence, resizing and collision displacement remain deferred.
 
+F1.8a qualification: drag lifecycle, bounded destination-row mapping and model/host failure handling are implemented. Full pointer-capture loss, focus, scrolling and visual preview behavior remain manual/hosted UAT concerns; persistence, resizing and collision displacement remain deferred.
+
 ### TD-001 — Incomplete synthetic native advisory verification
 
 - **Category / origin:** Incomplete security verification; M11.5.2b.

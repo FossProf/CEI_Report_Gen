@@ -12,9 +12,14 @@ public partial class WorkbenchHost : UserControl
     private Dictionary<string, WorkbenchFrame> _frames = new(StringComparer.Ordinal);
     private WorkspaceDefinition? _workspace;
     private IReadOnlyDictionary<string, UIElement> _contentByFrameId = new Dictionary<string, UIElement>(StringComparer.Ordinal);
+    private string? _activeDragFrameId;
+    private IReadOnlyList<FramePlacement>? _dragStartPlacements;
 
     public bool IsLayoutEditMode { get; set; }
     public event EventHandler<FrameDragDeltaEventArgs>? FrameDragDelta;
+    public event EventHandler<FrameDragLifecycleEventArgs>? FrameDragStarted;
+    public event EventHandler<FrameDragLifecycleEventArgs>? FrameDragCompleted;
+    public event EventHandler<FrameDragLifecycleEventArgs>? FrameDragCancelled;
 
     public WorkbenchHost()
     {
@@ -74,7 +79,10 @@ public partial class WorkbenchHost : UserControl
                 else
                 {
                     var created = new WorkbenchFrame(definition.FrameId, definition.DisplayTitle, null);
+                    created.HeaderDragStarted += OnFrameHeaderDragStarted;
                     created.HeaderDragDelta += OnFrameHeaderDragDelta;
+                    created.HeaderDragCompleted += OnFrameHeaderDragCompleted;
+                    created.HeaderDragCancelled += OnFrameHeaderDragCancelled;
                     candidateFrames[placement.FrameId] = created;
                 }
             }
@@ -169,28 +177,72 @@ public partial class WorkbenchHost : UserControl
         return ApplyLayout(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, placements, _workspace.ColumnCount), _contentByFrameId);
     }
 
+    public void SetLayoutEditSurface(bool enabled)
+    {
+        if (enabled == IsLayoutEditMode) return;
+        IsLayoutEditMode = enabled;
+        if (_workspace is null) return;
+        var current = _workspace.Placements.ToArray();
+        ApplyLayout(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, current, _workspace.ColumnCount), _contentByFrameId);
+        if (enabled && LayoutGrid.RowDefinitions.Count <= current.Max(p => p.Row + p.RowSpan))
+            LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
+        else if (!enabled && LayoutGrid.RowDefinitions.Count > current.Max(p => p.Row + p.RowSpan))
+            LayoutGrid.RowDefinitions.RemoveAt(LayoutGrid.RowDefinitions.Count - 1);
+    }
+
     public bool TryMapDrag(string frameId, double horizontalChange, double verticalChange, out int column, out int row)
     {
-        column = row = 0;
-        if (_workspace is null || !_frames.TryGetValue(frameId, out var frame) || LayoutGrid.ColumnDefinitions.Count == 0) return false;
+        if (!_frames.TryGetValue(frameId, out var frame)) { column = row = -1; return false; }
         var point = frame.TranslatePoint(new Point(horizontalChange, verticalChange), LayoutGrid);
+        return TryMapHostPoint(point, out column, out row);
+    }
+
+    public bool TryMapHostPoint(Point point, out int column, out int row)
+    {
+        column = row = -1;
+        if (_workspace is null || LayoutGrid.ColumnDefinitions.Count == 0 || LayoutGrid.ActualWidth <= 0 || LayoutGrid.ActualHeight <= 0) return false;
+        if (point.X < 0 || point.Y < 0 || point.X >= LayoutGrid.ActualWidth || point.Y >= LayoutGrid.ActualHeight) return false;
         var columnWidth = LayoutGrid.ActualWidth / LayoutGrid.ColumnDefinitions.Count;
         if (columnWidth <= 0) return false;
-        column = Math.Max(0, (int)(point.X / columnWidth));
+        column = (int)(point.X / columnWidth);
         var y = 0d;
         for (var index = 0; index < LayoutGrid.RowDefinitions.Count; index++)
         {
             var height = LayoutGrid.RowDefinitions[index].ActualHeight;
-            if (point.Y <= y + height) { row = index; return true; }
+            if (height > 0 && point.Y < y + height) { row = index; return true; }
             y += height;
         }
-        row = LayoutGrid.RowDefinitions.Count - 1;
-        return true;
+        column = row = -1;
+        return false;
     }
 
     private void OnFrameHeaderDragDelta(object? sender, FrameDragDeltaEventArgs args)
     {
         if (IsLayoutEditMode) FrameDragDelta?.Invoke(this, args);
+    }
+
+    private void OnFrameHeaderDragStarted(object? sender, EventArgs args)
+    {
+        if (!IsLayoutEditMode || sender is not WorkbenchFrame frame || _workspace is null) return;
+        _activeDragFrameId = frame.FrameId;
+        _dragStartPlacements = _workspace.Placements.ToArray();
+        FrameDragStarted?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
+    }
+
+    private void OnFrameHeaderDragCompleted(object? sender, EventArgs args)
+    {
+        if (_activeDragFrameId is null) return;
+        var id = _activeDragFrameId;
+        _activeDragFrameId = null;
+        FrameDragCompleted?.Invoke(this, new FrameDragLifecycleEventArgs(id));
+    }
+
+    private void OnFrameHeaderDragCancelled(object? sender, EventArgs args)
+    {
+        if (_activeDragFrameId is null) return;
+        var id = _activeDragFrameId;
+        _activeDragFrameId = null;
+        FrameDragCancelled?.Invoke(this, new FrameDragLifecycleEventArgs(id));
     }
 
     private bool CanOwnContent(string frameId, UIElement content, IReadOnlySet<string> candidateIds)

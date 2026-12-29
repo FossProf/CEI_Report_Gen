@@ -30,4 +30,4 @@ Product-owner review should use PASS / FAIL / NOT TESTED for the 27 requested it
 
 ## Limitations and rollback
 
-Layout is not persisted, resizing and collision displacement are excluded, and full STA visual interaction/focus verification remains manual UAT. Hosted verification is pending publication. Revert the F1.8 commit on `feature/application-modernization`; do not begin F1.9 automatically.
+Layout is not persisted, resizing and collision displacement are excluded, and full STA visual interaction/focus verification remains manual UAT. F1.8a corrects the interactive positioning lifecycle and bounded destination mapping. Revert the F1.8/F1.8a commits on `feature/application-modernization`; do not begin F1.9 automatically.

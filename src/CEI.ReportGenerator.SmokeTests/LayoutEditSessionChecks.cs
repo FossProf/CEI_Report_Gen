@@ -9,6 +9,10 @@ internal static class LayoutEditSessionChecks
         var session = new LayoutEditSession(workspace);
         Assert(!session.IsEditing, "layout editing starts locked");
         var original = session.AppliedPlacements.ToArray();
+        session.Reset();
+        Assert(session.LastDiagnostic.Contains("only during", StringComparison.Ordinal), "Reset outside edit mode is rejected with a diagnostic");
+        Assert(!session.TryMove(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 1), "movement outside edit mode is rejected");
+        session.Begin();
         session.Begin();
         Assert(session.IsEditing, "layout edit mode begins explicitly");
         Assert(!ReferenceEquals(session.AppliedPlacements, session.CandidatePlacements), "candidate layout is independent from applied layout");
@@ -21,6 +25,7 @@ internal static class LayoutEditSessionChecks
         Assert(!session.TryMove(OverviewWorkspaceDefinition.RecentProjectsFrameId, 6, 0), "overlapping destinations are rejected");
         Assert(candidateBeforeReject.SequenceEqual(session.CandidatePlacements), "rejected movement preserves the candidate layout");
         Assert(!session.TryMove("unknown.frame", 0, 0), "unknown frame identities are rejected");
+        Assert(session.LastDiagnostic.Contains("Unknown frame", StringComparison.Ordinal), "unknown frame rejection is diagnostic");
         Assert(session.CandidatePlacements.All(item => item.ColumnSpan == original.Single(before => before.FrameId == item.FrameId).ColumnSpan && item.RowSpan == original.Single(before => before.FrameId == item.FrameId).RowSpan), "movement preserves frame spans");
         session.Cancel();
         Assert(!session.IsEditing && session.AppliedPlacements.SequenceEqual(original), "Cancel restores the pre-edit layout");
@@ -40,6 +45,17 @@ internal static class LayoutEditSessionChecks
         session.Begin();
         session.Cancel();
         Assert(session.AppliedPlacements.Single(item => item.FrameId == OverviewWorkspaceDefinition.RecentReportsFrameId).Column == 0, "repeated edit/cancel cycles are deterministic");
-        Assert(!new LayoutValidationResult(false, new[] { "zero" }).IsValid, "zero-span validation remains a rejected validator result");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 0, 0, 1), original[1], original[2] })).IsValid, "zero column span is rejected by the production validator");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 0, 6, 0), original[1], original[2] })).IsValid, "zero row span is rejected by the production validator");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 7, 0, 6, 1), original[1], original[2] })).IsValid, "upper column bound is rejected by the production validator");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, -1, 6, 1), original[1], original[2] })).IsValid, "negative coordinates are rejected by the production validator");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { original[0], original[1], new FramePlacement(OverviewWorkspaceDefinition.QuickActionsFrameId, 0, 0, 12, 1) })).IsValid, "overlap is rejected by the production validator");
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { original[0], original[1] })).IsValid, "required frame membership is rejected by the production validator");
     }
 }

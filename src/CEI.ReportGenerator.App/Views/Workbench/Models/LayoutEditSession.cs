@@ -32,9 +32,9 @@ public sealed class LayoutEditSession
 
     public bool TryMove(string frameId, int column, int row)
     {
-        if (!IsEditing) return false;
+        if (!IsEditing) { LastDiagnostic = "Layout editing is not active."; return false; }
         var current = CandidatePlacements.FirstOrDefault(placement => string.Equals(placement.FrameId, frameId, StringComparison.Ordinal));
-        if (current is null) return false;
+        if (current is null) { LastDiagnostic = $"Unknown frame identity '{frameId}'."; return false; }
         var candidate = CandidatePlacements.Select(placement =>
             string.Equals(placement.FrameId, frameId, StringComparison.Ordinal)
                 ? current with { Column = column, Row = row }
@@ -51,7 +51,12 @@ public sealed class LayoutEditSession
         return true;
     }
 
-    public void Reset() => CandidatePlacements = _defaultPlacements.ToArray();
+    public void Reset()
+    {
+        if (!IsEditing) { LastDiagnostic = "Reset is available only during layout editing."; return; }
+        CandidatePlacements = _defaultPlacements.ToArray();
+        LastDiagnostic = string.Empty;
+    }
 
     public void Apply()
     {
@@ -60,6 +65,7 @@ public sealed class LayoutEditSession
         if (!validation.IsValid) throw new InvalidOperationException(string.Join(" ", validation.Errors));
         AppliedPlacements = CandidatePlacements.ToArray();
         IsEditing = false;
+        CandidatePlacements = AppliedPlacements.ToArray();
         LastDiagnostic = string.Empty;
     }
 
