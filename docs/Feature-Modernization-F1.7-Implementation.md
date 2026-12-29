@@ -14,9 +14,13 @@ Overview is the default tab and its existing frame instances and layout remain i
 
 `WorkspaceNavigationChecks` uses the shared `CompatibilityChecks.Assert` counter to verify unique literal IDs, display names, default/valid/invalid/repeated activation, switching, reserved classification and Overview content identity. Existing frame identities and placements remain covered by prior regression checks. Release smoke passed with `2,824` assertions (`121` baseline sections plus the new navigation coverage). The local strict Debug build remains blocked by the already-running SPINgen process holding the Debug Core DLL; it was not terminated. Hosted Build 144 was in progress at handoff.
 
+## Product-owner UAT
+
+Product-owner review reported all 20 F1.7 checklist items **PASS**: visible launch, Overview default, all five tabs, active-tab indication, mouse and keyboard navigation, reserved content, Overview preservation, existing commands/windows, minimum and maximized layouts, repeated switching and clean shutdown. This is recorded as product-owner acceptance and remains distinct from automated and hosted verification.
+
 ## Limitations and UAT
 
-Workspace selection is not persisted. Frame layout editing, profiles, tabs beyond these reserved placeholders, and migration of standalone windows remain out of scope. Product-owner UAT must separately verify visible launch, all five tabs, mouse/keyboard navigation, reserved wording, Overview preservation, existing commands/windows, minimum/maximized layouts, repeated switching and clean shutdown.
+Workspace selection is not persisted. Frame layout editing, profiles, tabs beyond these reserved placeholders, and migration of standalone windows remain out of scope.
 
 ## Rollback and next scope
 
