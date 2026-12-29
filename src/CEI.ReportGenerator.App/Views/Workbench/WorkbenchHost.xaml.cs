@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using CEI.ReportGenerator.App.Views.Workbench.Models;
 
 namespace CEI.ReportGenerator.App.Views.Workbench;
@@ -14,6 +15,8 @@ public partial class WorkbenchHost : UserControl
     private IReadOnlyDictionary<string, UIElement> _contentByFrameId = new Dictionary<string, UIElement>(StringComparer.Ordinal);
     private string? _activeDragFrameId;
     private IReadOnlyList<FramePlacement>? _dragStartPlacements;
+    private Point _pointerAnchor;
+    private bool _hasPointerAnchor;
 
     public bool IsLayoutEditMode { get; set; }
     public event EventHandler<FrameDragDeltaEventArgs>? FrameDragDelta;
@@ -174,7 +177,34 @@ public partial class WorkbenchHost : UserControl
     public bool ApplyPlacements(IReadOnlyList<FramePlacement> placements)
     {
         if (_workspace is null) return false;
-        return ApplyLayout(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, placements, _workspace.ColumnCount), _contentByFrameId);
+        var candidate = new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, placements, _workspace.ColumnCount);
+        var validation = WorkbenchLayoutValidator.Validate(candidate);
+        if (!validation.IsValid)
+        {
+            LastDiagnostic = string.Join(" ", validation.Errors);
+            return false;
+        }
+        var applied = ApplyLayout(candidate, _contentByFrameId);
+        if (applied) EnsureEditDestinationRow();
+        return applied;
+    }
+
+    public void BeginPointerDrag(string frameId)
+    {
+        _hasPointerAnchor = false;
+        if (_frames.TryGetValue(frameId, out var frame))
+        {
+            var frameOrigin = frame.TranslatePoint(new Point(0, 0), LayoutGrid);
+            var pointer = Mouse.GetPosition(LayoutGrid);
+            _pointerAnchor = new Point(pointer.X - frameOrigin.X, pointer.Y - frameOrigin.Y);
+            _hasPointerAnchor = true;
+        }
+    }
+
+    public bool TryMapPointer(string frameId, Point pointer, out int column, out int row)
+    {
+        var adjusted = _hasPointerAnchor ? new Point(pointer.X - _pointerAnchor.X, pointer.Y - _pointerAnchor.Y) : pointer;
+        return TryMapHostPoint(adjusted, out column, out row);
     }
 
     public void SetLayoutEditSurface(bool enabled)
@@ -188,6 +218,14 @@ public partial class WorkbenchHost : UserControl
             LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
         else if (!enabled && LayoutGrid.RowDefinitions.Count > current.Max(p => p.Row + p.RowSpan))
             LayoutGrid.RowDefinitions.RemoveAt(LayoutGrid.RowDefinitions.Count - 1);
+    }
+
+    private void EnsureEditDestinationRow()
+    {
+        if (!IsLayoutEditMode || _workspace is null) return;
+        var occupiedExtent = _workspace.Placements.Count == 0 ? 0 : _workspace.Placements.Max(p => p.Row + p.RowSpan);
+        if (occupiedExtent < WorkbenchLayoutValidator.MaximumRowCount && LayoutGrid.RowDefinitions.Count <= occupiedExtent)
+            LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
     }
 
     public bool TryMapDrag(string frameId, double horizontalChange, double verticalChange, out int column, out int row)

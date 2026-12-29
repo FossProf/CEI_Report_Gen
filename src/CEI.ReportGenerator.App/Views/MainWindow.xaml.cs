@@ -67,7 +67,7 @@ public partial class MainWindow : Window
         var frame = OverviewWorkbench.FrameInstances.GetValueOrDefault(e.FrameId);
         if (frame is null) return;
         var pointer = Mouse.GetPosition(OverviewWorkbench);
-        if (!OverviewWorkbench.TryMapHostPoint(pointer, out var column, out var row))
+        if (!OverviewWorkbench.TryMapPointer(e.FrameId, pointer, out var column, out var row))
         {
             WorkspaceStatus.Text = "Layout edit: destination is outside the available grid.";
             return;
@@ -88,6 +88,7 @@ public partial class MainWindow : Window
         _layoutPointerActive = true;
         _layoutPointerCandidate = null;
         _keyboardLayoutFrameId = e.FrameId;
+        OverviewWorkbench.BeginPointerDrag(e.FrameId);
         LayoutFrameSelector.SelectedValue = e.FrameId;
     }
 
@@ -95,10 +96,17 @@ public partial class MainWindow : Window
     {
         if (!_layoutPointerActive) return;
         _layoutPointerActive = false;
-        if (_layoutPointerCandidate is not null && _overviewLayoutEditSession.TryMove(e.FrameId, _layoutPointerCandidate.Column, _layoutPointerCandidate.Row))
+        var pointer = Mouse.GetPosition(OverviewWorkbench);
+        var finalValid = OverviewWorkbench.TryMapPointer(e.FrameId, pointer, out var finalColumn, out var finalRow);
+        var priorCandidate = _overviewLayoutEditSession.CandidatePlacements.ToArray();
+        var proposed = finalValid ? _overviewLayoutEditSession.CandidatePlacements.Single(item => item.FrameId == e.FrameId) with { Column = finalColumn, Row = finalRow } : null;
+        if (proposed is not null && _overviewLayoutEditSession.TryMove(e.FrameId, proposed.Column, proposed.Row) && OverviewWorkbench.ApplyPlacements(_overviewLayoutEditSession.CandidatePlacements))
             WorkspaceStatus.Text = $"Layout edit: moved {e.FrameId}.";
-        else if (_layoutPointerCandidate is null)
+        else
+        {
+            _overviewLayoutEditSession.RestoreCandidate(priorCandidate);
             WorkspaceStatus.Text = "Layout edit: drag cancelled or destination rejected.";
+        }
         _layoutPointerCandidate = null;
     }
 

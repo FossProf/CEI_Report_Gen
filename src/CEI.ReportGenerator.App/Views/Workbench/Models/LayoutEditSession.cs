@@ -78,6 +78,11 @@ public sealed class LayoutEditSession
         LastDiagnostic = string.Empty;
     }
 
+    public void RestoreCandidate(IReadOnlyList<FramePlacement> placements)
+    {
+        CandidatePlacements = placements.ToArray();
+    }
+
     private LayoutValidationResult Validate(IReadOnlyList<FramePlacement> placements)
         => WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, placements, _workspace.ColumnCount));
 }

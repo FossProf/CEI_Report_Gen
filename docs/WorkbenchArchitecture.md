@@ -30,6 +30,8 @@ F1.8 adds an explicit, non-persistent Overview Layout Edit mode. `LayoutEditSess
 
 F1.8a makes the header interaction transactional: start/delta/completion/cancel are distinct, candidate placement is previewed without repeated host reapplication, and a bounded fixed-height edit row is available only while editing. Host-relative pointer mapping rejects out-of-bounds destinations explicitly. The edit selector enables keyboard movement of all three Overview frames.
 
+F1.8b applies a valid completed drag through the same checked host pathway used by keyboard movement and Reset. The final pointer destination is revalidated with the captured pointer-to-frame anchor; failed or cancelled completion preserves the previous candidate without leaving edit mode.
+
 ## Future contracts
 
 Normal mode keeps frames locked and interactive. A future Layout Edit Mode may expose drag/resize handles, grid feedback and save/cancel operations, but must operate only on presentation state. Future user-specific, versioned layout profiles must be stored separately from application settings, project JSON and report records. Unknown frames and invalid placements must recover to defaults.

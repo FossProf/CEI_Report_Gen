@@ -67,6 +67,8 @@ F1.7a navigation verification and closeout evidence is recorded in [F1.7a Implem
 F1.8 layout edit mode and frame positioning evidence is recorded in [F1.8 Implementation](Feature-Modernization-F1.8-Implementation.md).
 
 F1.8a interactive positioning correction evidence is recorded in [F1.8a Implementation](Feature-Modernization-F1.8a-Implementation.md).
+
+F1.8b positioning integration and functional closeout evidence is recorded in [F1.8b Implementation](Feature-Modernization-F1.8b-Implementation.md).
 # Documentation authority
 
 Active entry points are the repository `README.md`, this index, `QuickStart.md`, `DevelopmentGuidelines.md`, `Architecture.md`, `DeveloperArchitecture.md`, `Deployment.md`, `ReleaseGuide.md`, and `ProjectStructure.md`. `Technical-Modernization-*.md` and `releases/*.md` are historical evidence unless explicitly identified as current. The M12.1/M12.2 records preserve deferred release gates; the synthetic advisory fixture is suspended.

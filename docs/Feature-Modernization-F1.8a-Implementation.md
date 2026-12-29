@@ -34,3 +34,5 @@ The test build uses a unique temporary publish directory and synthetic smoke-tes
 ## Limitations and rollback
 
 Layout persistence, resizing, displacement, profiles, visibility and cross-workspace movement remain deferred. Full visual focus, pointer-capture-loss and scrolled-window review requires STA/manual UAT. Revert the F1.8a commit on `feature/application-modernization`; do not begin F1.9 automatically.
+
+F1.8b closes the mouse-completion host synchronization defect; see [F1.8b Implementation](Feature-Modernization-F1.8b-Implementation.md).
