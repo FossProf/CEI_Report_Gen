@@ -15,5 +15,6 @@ Signatures/*
 *.deleting.*
 generation-error.log
 artifacts/
+/tmp/
 *.msi
 installer/**/GeneratedFiles.wxs
