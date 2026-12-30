@@ -6,6 +6,7 @@
 - Branch: `tools/legacy-report-photo-converter`
 - Starting commit: `0b24c67956c1b8aeed24a65a13484e18f9d6b728` (accepted LM1.2 baseline)
 - LM1.2b implementation commit: `ab55aa2`.
+- LM1.2c correction commit: recorded after the correction is committed.
 - Protected branches and the LM1.1 maintenance branch were not modified.
 
 LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen application feature, change report generation, modify templates or schemas, or require the SPINgen application, original templates, original photograph files, Word, network access or administrative privileges.
@@ -22,6 +23,7 @@ Eligible reports are copied to a separate destination and converted in place onl
 - sets image trailing spacing and caption preceding spacing to zero, and caption trailing spacing to 480 twips;
 - inserts page breaks before photographs 3, 5, 7, and so on;
 - removes only identified legacy photograph tables and their repeat-page instruction;
+- removes only the structurally associated redundant `Photo Documentation` heading, transferring a heading page break to the first photograph when required;
 - preserves unrelated tables, narrative text, headers, logos, signatures, styles, section settings and document properties;
 - recognizes already compliant LM1.1 reports and skips them without progressive changes; and
 - uses temporary output files, refuses existing destination files and continues after individual failures.
@@ -37,6 +39,12 @@ The corrected structural discovery path first requires a drawing paragraph to be
 Inspection and conversion records now include classification, processing stage, exception type, original photo count and converted photo count in the CSV log. Classifications distinguish recognized legacy, already compliant, zero-photo, unsupported historical layout, ambiguous, protected/signed and unexpected failure outcomes.
 
 Representative documents were generated through the accepted pre-LM1.1 report-generation path and exercised through the converter. The representative batch included table-based legacy reports with narrative, signatures/logos, page breaks, portrait/landscape sections, multiline captions and a zero-photo report. Three recognized legacy reports converted successfully after the correction; a deliberately corrupt package was isolated as a failure and a non-report was skipped without aborting the batch.
+
+## LM1.2c heading and classification correction
+
+The product-owner UAT refinement is implemented without unrestricted text replacement. A `Photo Documentation` heading is recognized only when its normalized paragraph text is an exact case-insensitive match and it is structurally adjacent to the recognized legacy table or body-level compliant photograph sequence. The complete heading paragraph is removed, and a heading `pageBreakBefore` property is transferred to the first photograph when needed. Unrelated narrative text containing those words is preserved.
+
+Classification now distinguishes `Converted`, `HeadingRemovedOnly`, `AlreadyCompliant`, and `CompliantNoPhotos`; the latter two compliant outcomes are not copied or modified. The GUI and CLI summary expose one compliant total that includes fully compliant and zero-photo reports, while the CSV retains the distinct classifications. Recognized zero-photo SPINgen reports are identified from report markers even when the photograph heading is absent, and signature/logo/unrelated graphics are not treated as inspection photographs.
 
 ## Command-line use
 
@@ -64,20 +72,20 @@ src/CEI.ReportGenerator.SmokeTests/bin/Release/net8.0-windows/CEI.ReportGenerato
 Results:
 
 - Standalone WPF utility and fixture runner build: PASS, 0 warnings and 0 errors.
-- Standalone synthetic conversion and GUI contract suite: PASS, 29 assertions, including STA window construction, required control presence, the unrelated multiple-inline regression and actual pre-LM1.1 production-generated fixtures.
-- Fixtures covered recursive batches, five-photo and three-photo legacy reports, source byte preservation, unrelated tables, captions, already compliant reports, duplicate destinations, corrupt packages, digitally signed packages, ambiguous associations, zero-photo reports, non-SPINgen documents, isolated individual failures, and actual pre-LM1.1 production-generated reports that previously failed with `Sequence contains more than one element`.
-- Existing SPINgen Release smoke suite: PASS, 880 assertions, ending with `ALL SMOKE TESTS PASSED`.
+- Standalone synthetic conversion and GUI contract suite: PASS, 37 assertions, including STA window construction, required control presence, the unrelated multiple-inline regression, heading-only conversion, page-break transfer, multiple historical photo tables, compliant/no-photo classifications, protected signature graphics and actual pre-LM1.1 production-generated fixtures.
+- Fixtures covered recursive batches, five-photo and three-photo legacy reports, source byte preservation, unrelated tables, captions, already compliant reports, duplicate destinations, corrupt packages, digitally signed packages, ambiguous associations, zero-photo reports with protected graphics, non-SPINgen documents containing unrelated images/text, heading-only corrections, heading page breaks, multiple historical photo tables, isolated individual failures, and actual pre-LM1.1 production-generated reports that previously failed with `Sequence contains more than one element`.
+- Existing SPINgen Release smoke suite: PASS, 881 assertions, ending with `ALL SMOKE TESTS PASSED`.
 - Conversion validation checks photo counts, caption order/text, embedded image hashes, positive bounded dimensions, aspect-ratio preservation, aspect locks, paragraph spacing, pagination, unrelated tables/text, header/logo hashes, signature hashes and new OpenXML validation errors.
 
 The tests inspect generated OpenXML and package data. Microsoft Word visual pagination was not independently verified; product-owner UAT must review representative converted documents before any production reports are processed.
 
 ## UAT package
 
-The corrected self-contained Windows x64 Release executable is published under `tmp/lm12b-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `A90B09772A4C81BC0FC298FC50D78E4A2AA58C9E1837D295BE6812D588C5FE93`; file length is 73,359,409 bytes; build timestamp is `2026-12-30T22:23:50.7288780Z`. The package includes representative production-path input reports, corrected output reports and a diagnostic CSV log. The representative batch converts three legacy reports, reports one intentionally corrupt package as failed and skips one non-report while continuing with the remaining documents.
+The LM1.2c self-contained Windows x64 Release executable is published under `tmp/lm12c-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `F035B40B4CFA82A7F997149A367B6EFDBBD353221D67BEDCC77432246D61526F`; file length is 73,361,200 bytes; build timestamp is `2026-12-30T23:02:24.3578901Z`. The package includes representative before/after reports and conversion log examples. The self-contained executable was exercised directly in scan and convert modes; the representative batch converted three legacy reports, isolated one intentionally corrupt package as failed and skipped one non-report.
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: `ab55aa2`.
+Source commit: recorded after the LM1.2c correction is committed.
 
 ### Graphical UAT checklist
 
@@ -95,4 +103,4 @@ Do not run the converter against production reports until technical review and p
 
 ## Rollback and safety
 
-No production files were accessed or modified. To roll back the implementation before review, revert the LM1.2b commit on this maintenance branch; the LM1.2 baseline remains available at `0b24c67956c1b8aeed24a65a13484e18f9d6b728`. Converted output is separate from source input and can be discarded without affecting originals. The protected branches and prior release artifacts remain unchanged.
+No production files were accessed or modified. To roll back the implementation before review, revert the LM1.2c correction commit on this maintenance branch; the LM1.2b baseline remains available at `935c6e181e81c3e1515b03764e2b74d63c9f79b9`. Converted output is separate from source input and can be discarded without affecting originals. The protected branches and prior release artifacts remain unchanged.

@@ -21,6 +21,9 @@ var zero = Path.Combine(input, "zero-photo.docx");
 var ambiguous = Path.Combine(input, "ambiguous.docx");
 var signed = Path.Combine(input, "signed.docx");
 var temporary = Path.Combine(input, "~$temporary.docx");
+var specialInput = Path.Combine(root, "special-input");
+var specialOutput = Path.Combine(root, "special-output");
+Directory.CreateDirectory(specialInput);
 
 var assertions = 0;
 void Assert(bool condition, string message)
@@ -78,7 +81,7 @@ try
     var scan = FixerEngine.Scan(input, recursive: true);
     Assert(scan.Discovered == 7, "recursive scan excludes Word temporary files");
     Assert(scan.Records.Count(r => r.Status == ProcessingStatus.Eligible) == 2, "legacy reports are identified by photo table structure");
-    Assert(scan.Records.Any(r => r.Status == ProcessingStatus.Skipped && r.Reason.Contains("no recognizable", StringComparison.OrdinalIgnoreCase)), "non-SPINgen document is skipped");
+    Assert(scan.Records.Any(r => r.SourcePath == nonSpin && r.Status == ProcessingStatus.Skipped && (r.Classification is "UnsupportedHistoricalLayout" or "UnsupportedOrNonSpin")), "non-SPINgen document is skipped");
     Assert(scan.Records.Any(r => r.Status == ProcessingStatus.Skipped && r.Reason.Contains("central", StringComparison.OrdinalIgnoreCase) == false), "corrupt document is reported without aborting the batch");
     Assert(scan.Records.Any(r => r.Reason.Contains("digitally signed", StringComparison.OrdinalIgnoreCase)), "digitally signed document is skipped");
     Assert(scan.Records.Any(r => r.Reason.Contains("ambiguous", StringComparison.OrdinalIgnoreCase)), "ambiguous photograph association is skipped");
@@ -112,6 +115,7 @@ try
         Assert(photoParagraphs[0].NextSibling<Paragraph>() == captions[0], "photo and caption remain adjacent");
         Assert(captions[0].ParagraphProperties!.GetFirstChild<SpacingBetweenLines>()!.After!.Value == "480", "caption carries the LM1.1 two-line trailing gap");
         Assert(photoParagraphs[2].ParagraphProperties!.GetFirstChild<PageBreakBefore>() is not null, "third photograph begins a new page");
+        Assert(!body.Elements<Paragraph>().Any(IsPhotoDocumentationHeading), "converted report removes the redundant photograph heading");
     }
 
     var duplicate = FixerEngine.Convert(input, output, recursive: true);
@@ -121,6 +125,42 @@ try
     var single = FixerEngine.Convert(legacy, singleOutput, recursive: false);
     Assert(single.Converted == 1, "individual document conversion succeeds");
     Assert(File.Exists(Path.Combine(singleOutput, "legacy.docx")), "individual conversion uses the original filename");
+
+    var compliant = Path.Combine(specialInput, "compliant.docx");
+    File.Copy(Path.Combine(output, "legacy.docx"), compliant);
+    var headingOnly = Path.Combine(specialInput, "compliant-with-heading.docx");
+    File.Copy(compliant, headingOnly);
+    AddPhotoHeading(headingOnly, pageBreakBefore: false);
+    var headingBreakLegacy = Path.Combine(specialInput, "legacy-heading-break.docx");
+    CreateLegacyReport(headingBreakLegacy, 1, includeNarrativeTable: false, headingPageBreak: true);
+    var multipleTables = Path.Combine(specialInput, "legacy-multiple-tables.docx");
+    CreateLegacyReport(multipleTables, 2, includeNarrativeTable: false);
+    DuplicatePhotoTable(multipleTables);
+    var zeroWithoutHeading = Path.Combine(specialInput, "zero-photo-without-heading.docx");
+    CreateLegacyReport(zeroWithoutHeading, 0, includeNarrativeTable: false);
+    RemoveFirstPhotoHeadingAndAddReportMarker(zeroWithoutHeading);
+
+    var specialScan = FixerEngine.Scan(specialInput, recursive: false);
+    Assert(specialScan.Records.Any(r => r.SourcePath == compliant && r.Status == ProcessingStatus.AlreadyCompliant), "fully compliant report without heading is already compliant");
+    Assert(specialScan.Records.Any(r => r.SourcePath == headingOnly && r.Status == ProcessingStatus.HeadingRemovedOnly), "compliant report with redundant heading is classified heading removed only");
+    Assert(specialScan.Records.Any(r => r.SourcePath == zeroWithoutHeading && r.Status == ProcessingStatus.CompliantNoPhotos), "recognized zero-photo report without heading is compliant-no-photos");
+
+    var specialSummary = FixerEngine.Convert(specialInput, specialOutput, recursive: false);
+    specialSummary.Print(Console.Out);
+    Assert(specialSummary.HeadingRemovedOnly == 1, "heading-only correction publishes one corrected copy");
+    Assert(specialSummary.CompliantNoPhotos == 1, "zero-photo conversion remains compliant without copying a document");
+    Assert(specialSummary.Records.Any(r => r.SourcePath == multipleTables && r.Status == ProcessingStatus.Converted && r.ConvertedPhotoCount == 4), "multiple historical photograph tables convert together");
+    using (var headingOnlyOutput = WordprocessingDocument.Open(Path.Combine(specialOutput, "compliant-with-heading.docx"), false))
+    {
+        var body = headingOnlyOutput.MainDocumentPart!.Document.Body!;
+        Assert(!body.Elements<Paragraph>().Any(IsPhotoDocumentationHeading), "heading-only output removes only the redundant heading");
+        Assert(body.Elements<Paragraph>().Count(p => p.Descendants<DW.Inline>().Any() && p.NextSibling<Paragraph>() is { } next && next.InnerText.StartsWith("Photo ", StringComparison.Ordinal)) == 5, "heading-only output preserves all formatted photographs");
+    }
+    using (var headingBreakOutput = WordprocessingDocument.Open(Path.Combine(specialOutput, "legacy-heading-break.docx"), false))
+    {
+        var firstPhoto = headingBreakOutput.MainDocumentPart!.Document.Body!.Elements<Paragraph>().First(p => p.Descendants<DW.Inline>().Any());
+        Assert(firstPhoto.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null, "heading page-break is transferred to the first photograph");
+    }
 
     var actualFixtureRoot = Environment.GetEnvironmentVariable("LM12B_LEGACY_FIXTURE_ROOT");
     if (!string.IsNullOrWhiteSpace(actualFixtureRoot) && Directory.Exists(actualFixtureRoot))
@@ -160,11 +200,14 @@ static void CreateNonSpinDocument(string path)
 {
     using var document = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
     var main = document.AddMainDocumentPart();
-    main.Document = new Document(new Body(new Paragraph(new Run(new Text("Unrelated document")))));
+    var body = new Body(new Paragraph(new Run(new Text("Unrelated document mentions Photo Documentation in passing."))));
+    var unrelated = AddImage(main, TinyPngBytes(), 7001, 250000, 250000);
+    body.Append(new Paragraph(new Run(CreateDrawing(main, unrelated, 7001, 250000, 250000))));
+    main.Document = new Document(body);
     main.Document.Save();
 }
 
-static void CreateLegacyReport(string path, int photoCount, bool includeNarrativeTable)
+static void CreateLegacyReport(string path, int photoCount, bool includeNarrativeTable, bool headingPageBreak = false)
 {
     using var document = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
     var main = document.AddMainDocumentPart();
@@ -173,7 +216,10 @@ static void CreateLegacyReport(string path, int photoCount, bool includeNarrativ
     header.Header = new Header(new Paragraph(new Run(CreateDrawing(header, headerImage, 9000, 800000, 250000))));
     header.Header.Save();
 
-    var body = new Body(new Paragraph(new Run(new Text("PHOTO DOCUMENTATION"))));
+    var heading = new Paragraph(new Run(new Text("PHOTO DOCUMENTATION")));
+    if (headingPageBreak)
+        heading.PrependChild(new ParagraphProperties(new PageBreakBefore()));
+    var body = new Body(heading);
     var photoTable = new Table(new TableProperties(new TableBorders(
         new TopBorder { Val = BorderValues.Nil },
         new BottomBorder { Val = BorderValues.Nil },
@@ -194,6 +240,11 @@ static void CreateLegacyReport(string path, int photoCount, bool includeNarrativ
     if (includeNarrativeTable)
     {
         body.Append(new Table(new TableProperties(), new TableGrid(new GridColumn { Width = "9000" }), new TableRow(new TableCell(new Paragraph(new Run(new Text("Unrelated narrative table")))))));
+    }
+    if (photoCount == 0)
+    {
+        var signatureImage = AddImage(main, TinyPngBytes(), 9100, 250000, 250000);
+        body.Append(new SdtBlock(new SdtContentBlock(new Paragraph(new Run(CreateDrawing(main, signatureImage, 9100, 250000, 250000))))));
     }
     var unrelatedOne = AddImage(main, TinyPngBytes(), 8001, 250000, 250000);
     var unrelatedTwo = AddImage(main, TinyPngBytes(), 8002, 250000, 250000);
@@ -246,3 +297,37 @@ static Drawing CreateDrawing(OpenXmlPartContainer owner, ImagePart image, uint i
 
 static byte[] TinyPngBytes()
     => Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+
+static bool IsPhotoDocumentationHeading(Paragraph paragraph)
+    => string.Equals(System.Text.RegularExpressions.Regex.Replace(string.Concat(paragraph.Descendants<Text>().Select(t => t.Text)), @"\s+", " ").Trim(), "Photo Documentation", StringComparison.OrdinalIgnoreCase);
+
+static void AddPhotoHeading(string path, bool pageBreakBefore)
+{
+    using var document = WordprocessingDocument.Open(path, true);
+    var body = document.MainDocumentPart!.Document.Body!;
+    var firstPhoto = body.Elements<Paragraph>().First(p => p.Descendants<DW.Inline>().Any());
+    var heading = new Paragraph(new Run(new Text("  Photo   Documentation  ")));
+    if (pageBreakBefore)
+        heading.PrependChild(new ParagraphProperties(new PageBreakBefore()));
+    body.InsertBefore(heading, firstPhoto);
+    document.MainDocumentPart.Document.Save();
+}
+
+static void RemoveFirstPhotoHeadingAndAddReportMarker(string path)
+{
+    using var document = WordprocessingDocument.Open(path, true);
+    var body = document.MainDocumentPart!.Document.Body!;
+    var heading = body.Elements<Paragraph>().First(IsPhotoDocumentationHeading);
+    heading.Remove();
+    body.InsertAt(new Paragraph(new Run(new Text("Special Inspection Report # 77"))), 0);
+    document.MainDocumentPart.Document.Save();
+}
+
+static void DuplicatePhotoTable(string path)
+{
+    using var document = WordprocessingDocument.Open(path, true);
+    var body = document.MainDocumentPart!.Document.Body!;
+    var firstTable = body.Descendants<Table>().First();
+    body.InsertAfter((Table)firstTable.CloneNode(true), firstTable);
+    document.MainDocumentPart.Document.Save();
+}

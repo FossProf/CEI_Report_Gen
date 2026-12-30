@@ -82,7 +82,9 @@ public enum ProcessingStatus
 {
     Eligible,
     Converted,
+    HeadingRemovedOnly,
     AlreadyCompliant,
+    CompliantNoPhotos,
     Skipped,
     Failed
 }
@@ -107,7 +109,10 @@ public sealed class ProcessingSummary
     public string? LogPath { get; set; }
     public int Discovered => Records.Count;
     public int Converted => Records.Count(r => r.Status == ProcessingStatus.Converted);
+    public int HeadingRemovedOnly => Records.Count(r => r.Status == ProcessingStatus.HeadingRemovedOnly);
     public int AlreadyCompliant => Records.Count(r => r.Status == ProcessingStatus.AlreadyCompliant);
+    public int CompliantNoPhotos => Records.Count(r => r.Status == ProcessingStatus.CompliantNoPhotos);
+    public int Compliant => Records.Count(r => r.Status is ProcessingStatus.HeadingRemovedOnly or ProcessingStatus.AlreadyCompliant or ProcessingStatus.CompliantNoPhotos);
     public int Skipped => Records.Count(r => r.Status == ProcessingStatus.Skipped);
     public int Failed => Records.Count(r => r.Status == ProcessingStatus.Failed);
 
@@ -121,7 +126,10 @@ public sealed class ProcessingSummary
         writer.WriteLine();
         writer.WriteLine($"Discovered: {Discovered}");
         writer.WriteLine($"Converted: {Converted}");
+        writer.WriteLine($"Compliant: {Compliant}");
+        writer.WriteLine($"Heading removed only: {HeadingRemovedOnly}");
         writer.WriteLine($"Already compliant: {AlreadyCompliant}");
+        writer.WriteLine($"Compliant — no photos: {CompliantNoPhotos}");
         writer.WriteLine($"Skipped: {Skipped}");
         writer.WriteLine($"Failed: {Failed}");
     }
@@ -230,7 +238,9 @@ public static class FixerEngine
             return analysis.Status switch
             {
                 AnalysisStatus.Eligible => new(path, null, ProcessingStatus.Eligible, analysis.Pairs.Count, 0, "not-run", "legacy photograph section detected") { Classification = "RecognizedLegacy", Stage = stage },
+                AnalysisStatus.HeadingRemovalOnly => new(path, null, ProcessingStatus.HeadingRemovedOnly, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "LM1.1 photographs are compliant; redundant photograph heading will be removed") { Classification = "HeadingRemovedOnly", Stage = stage },
                 AnalysisStatus.AlreadyCompliant => new(path, null, ProcessingStatus.AlreadyCompliant, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "already matches LM1.1 paragraph layout") { Classification = "AlreadyCompliant", Stage = stage },
+                AnalysisStatus.CompliantNoPhotos => new(path, null, ProcessingStatus.CompliantNoPhotos, 0, 0, "passed", "recognized SPINgen report contains no inspection photographs") { Classification = "CompliantNoPhotos", Stage = stage },
                 _ => new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", analysis.Reason) { Classification = ClassificationForReason(analysis.Reason), Stage = stage }
             };
         }
@@ -247,6 +257,7 @@ public static class FixerEngine
 
         var stage = "open";
         var detectedCount = 0;
+        Analysis? analysis = null;
         try
         {
             if (HasDigitalSignature(source))
@@ -255,12 +266,21 @@ public static class FixerEngine
             using (var readOnly = WordprocessingDocument.Open(source, false))
             {
                 stage = "classify";
-                var analysis = Analyze(readOnly);
+                analysis = Analyze(readOnly);
                 detectedCount = analysis.Pairs.Count;
+                if (analysis.Status == AnalysisStatus.CompliantNoPhotos)
+                    return new(source, destination, ProcessingStatus.CompliantNoPhotos, 0, 0, "passed", analysis.Reason) { Classification = "CompliantNoPhotos", Stage = stage };
                 if (analysis.Status == AnalysisStatus.AlreadyCompliant)
                     return new(source, destination, ProcessingStatus.AlreadyCompliant, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "already matches LM1.1 paragraph layout") { Classification = "AlreadyCompliant", Stage = stage };
                 if (analysis.Status != AnalysisStatus.Eligible)
-                    return new(source, destination, ProcessingStatus.Skipped, analysis.Pairs.Count, 0, "not-run", analysis.Reason) { Classification = ClassificationForReason(analysis.Reason), Stage = stage };
+                {
+                    if (analysis.Status == AnalysisStatus.HeadingRemovalOnly)
+                    {
+                        // Continue through the isolated copy/validation path so the heading-only correction is transactional.
+                    }
+                    else
+                        return new(source, destination, ProcessingStatus.Skipped, analysis.Pairs.Count, 0, "not-run", analysis.Reason) { Classification = ClassificationForReason(analysis.Reason), Stage = stage };
+                }
             }
 
             stage = "copy";
@@ -282,7 +302,8 @@ public static class FixerEngine
 
                 stage = "publish";
                 File.Move(temporary, destination, overwrite: false);
-                return new(source, destination, ProcessingStatus.Converted, conversion.OriginalPhotoCount, conversion.ConvertedPhotoCount, "passed", "LM1.1 formatting applied and independently validated") { Classification = "Converted", Stage = stage };
+                var headingOnly = analysis!.Status == AnalysisStatus.HeadingRemovalOnly;
+                return new(source, destination, headingOnly ? ProcessingStatus.HeadingRemovedOnly : ProcessingStatus.Converted, conversion.OriginalPhotoCount, conversion.ConvertedPhotoCount, "passed", headingOnly ? "redundant photograph heading removed and LM1.1 formatting independently validated" : "LM1.1 formatting applied and independently validated") { Classification = headingOnly ? "HeadingRemovedOnly" : "Converted", Stage = stage };
             }
             finally
             {
@@ -301,18 +322,19 @@ public static class FixerEngine
         var mainPart = document.MainDocumentPart ?? throw new InvalidDataException("document has no main document part");
         var body = mainPart.Document.Body ?? throw new InvalidDataException("document has no body");
         var analysis = Analyze(document);
-        if (analysis.Status != AnalysisStatus.Eligible)
+        if (analysis.Status is not (AnalysisStatus.Eligible or AnalysisStatus.HeadingRemovalOnly))
             return new(false, analysis.Pairs.Count, analysis.Pairs.Count, analysis.Reason);
 
         var original = Snapshot(document, analysis);
         var bounds = CalculatePhotoBounds(body);
+        var headingPageBreak = analysis.PhotographHeading?.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null;
         var globalIndex = 0;
         foreach (var tableAnalysis in analysis.Tables)
         {
             var table = tableAnalysis.Table;
             foreach (var pair in tableAnalysis.Pairs)
             {
-                var imageParagraph = CloneImageParagraph(pair.ImageParagraph, globalIndex > 0 && globalIndex % 2 == 0);
+                var imageParagraph = CloneImageParagraph(pair.ImageParagraph, (globalIndex > 0 && globalIndex % 2 == 0) || (globalIndex == 0 && headingPageBreak));
                 var captionParagraph = CloneCaptionParagraph(pair.CaptionParagraph);
                 ResizeDrawing(imageParagraph.Descendants<Drawing>().First(), pair.Cx, pair.Cy, bounds);
                 table.InsertBeforeSelf(imageParagraph);
@@ -326,9 +348,19 @@ public static class FixerEngine
             table.Remove();
         }
 
+        if (analysis.PhotographHeading is not null)
+            analysis.PhotographHeading.Remove();
+
+        if (analysis.Status == AnalysisStatus.HeadingRemovalOnly && headingPageBreak && analysis.Pairs.FirstOrDefault()?.ImageParagraph is { } firstPhoto)
+        {
+            var properties = firstPhoto.ParagraphProperties ?? firstPhoto.PrependChild(new ParagraphProperties());
+            if (properties.GetFirstChild<PageBreakBefore>() is null)
+                properties.AppendChild(new PageBreakBefore());
+        }
+
         mainPart.Document.Save();
-        var validation = Validate(document, original, bounds, globalIndex);
-        return validation;
+        var validation = Validate(document, original, bounds, analysis.Pairs.Count);
+        return validation with { HeadingRemoved = analysis.PhotographHeading is not null };
     }
 
     private static Paragraph CloneImageParagraph(Paragraph source, bool pageBreakBefore)
@@ -435,19 +467,64 @@ public static class FixerEngine
         }
 
         if (tables.Count > 0)
-            return new Analysis(AnalysisStatus.Eligible, tables.SelectMany(t => t.Pairs).ToList(), tables, "legacy photograph tables detected");
+        {
+            var heading = FindPhotoHeadingBefore(body, tables[0].Table);
+            return new Analysis(AnalysisStatus.Eligible, tables.SelectMany(t => t.Pairs).ToList(), tables, heading, "legacy photograph tables detected");
+        }
 
         var compliant = FindCompliantPairs(body, out var complianceIssue);
         if (complianceIssue is not null)
             return Analysis.Skip(complianceIssue);
         if (compliant.Count > 0)
-            return new Analysis(AnalysisStatus.AlreadyCompliant, compliant, new(), "already matches LM1.1 paragraph layout");
+        {
+            var heading = FindPhotoHeadingBefore(body, compliant[0].ImageParagraph);
+            return new Analysis(heading is null ? AnalysisStatus.AlreadyCompliant : AnalysisStatus.HeadingRemovalOnly, compliant, new(), heading, heading is null ? "already matches LM1.1 paragraph layout" : "LM1.1 photographs are compliant; redundant photograph heading detected");
+        }
+
         var bodyText = body.InnerText;
-        if (bodyText.Contains("PHOTO DOCUMENTATION", StringComparison.OrdinalIgnoreCase) && !body.Descendants<DW.Inline>().Any())
-            return Analysis.Skip("zero-photo report with no embedded photographs");
+        var hasPhotoCaption = body.Descendants<Paragraph>().Any(p => PhotoCaption.IsMatch(ParagraphText(p)));
+        if (IsRecognizedSpinReport(body) && !hasPhotoCaption)
+            return new Analysis(AnalysisStatus.CompliantNoPhotos, new(), new(), FindPhotoHeading(body), "recognized SPINgen report contains no inspection photographs");
         if (body.Descendants<DW.Inline>().Any() || bodyText.Contains("Photo ", StringComparison.OrdinalIgnoreCase))
             return Analysis.Skip("unsupported historical photo layout; no confident photograph-caption association");
         return Analysis.Skip("no recognizable SPINgen legacy photograph section");
+    }
+
+    private static bool IsRecognizedSpinReport(Body body)
+    {
+        var text = body.InnerText;
+        return text.Contains("Special Inspection Report", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("Cornerstone Inspector", StringComparison.OrdinalIgnoreCase) ||
+               FindPhotoHeading(body) is not null;
+    }
+
+    private static Paragraph? FindPhotoHeading(Body body)
+        => body.Elements<Paragraph>().FirstOrDefault(IsPhotoDocumentationHeading);
+
+    private static Paragraph? FindPhotoHeadingBefore(Body body, OpenXmlElement sectionStart)
+    {
+        var elements = body.Elements<OpenXmlElement>().ToList();
+        var index = elements.IndexOf(sectionStart);
+        if (index < 0)
+            return null;
+
+        for (var i = index - 1; i >= 0; i--)
+        {
+            if (elements[i] is not Paragraph paragraph)
+                continue;
+            if (IsPhotoDocumentationHeading(paragraph))
+                return paragraph;
+            if (!string.IsNullOrWhiteSpace(ParagraphText(paragraph)))
+                break;
+        }
+
+        return null;
+    }
+
+    private static bool IsPhotoDocumentationHeading(Paragraph paragraph)
+    {
+        var normalized = Regex.Replace(ParagraphText(paragraph), @"\s+", " ").Trim();
+        return string.Equals(normalized, "Photo Documentation", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ClassificationForReason(string reason)
@@ -512,7 +589,8 @@ public static class FixerEngine
         var main = document.MainDocumentPart!;
         return new DocumentSnapshot(
             analysis.Pairs.Select(pair => new PhotoSnapshot(pair.Caption, pair.Cx, pair.Cy, HashRelationship(main, pair.RelationshipId))).ToList(),
-            UnrelatedTables(document, analysis), PreservedBodyText(document, analysis), HeaderHashes(main), SignatureHashes(main), ValidationErrors(main));
+            UnrelatedTables(document, analysis), PreservedBodyText(document, analysis), HeaderHashes(main), SignatureHashes(main), ValidationErrors(main), analysis.PhotographHeading is not null,
+            analysis.PhotographHeading?.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null || analysis.Pairs.FirstOrDefault()?.ImageParagraph.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null);
     }
 
     private static ConversionResult Validate(WordprocessingDocument document, DocumentSnapshot original, (long Width, long Height) bounds, int expectedCount)
@@ -526,6 +604,8 @@ public static class FixerEngine
             return new(false, original.Photos.Count, pairs.Count, "converted photograph count does not match original");
         if (!pairs.Select(p => p.Caption).SequenceEqual(original.Photos.Select(p => p.Caption), StringComparer.Ordinal))
             return new(false, original.Photos.Count, pairs.Count, "caption text or order changed");
+        if (original.HeadingRemoved && pairs.Count > 0 && FindPhotoHeadingBefore(body, pairs[0].ImageParagraph) is not null)
+            return new(false, original.Photos.Count, pairs.Count, "redundant photograph heading was not removed");
 
         for (var i = 0; i < pairs.Count; i++)
         {
@@ -542,7 +622,8 @@ public static class FixerEngine
             var captionSpacing = pair.CaptionParagraph.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
             if (imageSpacing?.After?.Value != "0" || captionSpacing?.Before?.Value != "0" || captionSpacing.After?.Value != "480")
                 return new(false, original.Photos.Count, pairs.Count, "photo-caption spacing does not match LM1.1");
-            if ((i > 0 && i % 2 == 0) != (pair.ImageParagraph.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null))
+            var expectedPageBreak = i == 0 ? original.FirstPhotoPageBreak : i % 2 == 0;
+            if (expectedPageBreak != (pair.ImageParagraph.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null))
                 return new(false, original.Photos.Count, pairs.Count, "photo pagination break is incorrect");
             if (inline.Extent?.Cx?.Value is not > 0 || inline.Extent.Cy?.Value is not > 0 || inline.Extent.Cx.Value > bounds.Width || inline.Extent.Cy.Value > bounds.Height)
                 return new(false, original.Photos.Count, pairs.Count, "photo dimensions are outside calculated bounds");
@@ -588,12 +669,18 @@ public static class FixerEngine
             .Where(p => p is not null && ParagraphText(p).Contains("repeat this photo page", StringComparison.OrdinalIgnoreCase))
             .Select(p => p!)
             .ToHashSet() ?? new HashSet<Paragraph>();
+        var headingParagraphs = analysis?.PhotographHeading is { } heading
+            ? new HashSet<Paragraph> { heading }
+            : new HashSet<Paragraph>();
         var convertedPhotoParagraphs = analysis is null
             ? body.Elements<Paragraph>().Where(p => p.Descendants<DW.Inline>().Any() || PhotoCaption.IsMatch(ParagraphText(p))).ToHashSet()
-            : new HashSet<Paragraph>();
+            : analysis.Pairs.SelectMany(pair => new[] { pair.ImageParagraph, pair.CaptionParagraph })
+                .Where(p => !p.Ancestors<Table>().Any())
+                .ToHashSet();
         return string.Concat(body.Descendants<Text>()
             .Where(text => !text.Ancestors<Table>().Any(photoTables.Contains))
             .Where(text => !text.Ancestors<Paragraph>().Any(instructionParagraphs.Contains))
+            .Where(text => !text.Ancestors<Paragraph>().Any(headingParagraphs.Contains))
             .Where(text => !text.Ancestors<Paragraph>().Any(convertedPhotoParagraphs.Contains))
             .Select(text => text.Text));
     }
@@ -680,15 +767,15 @@ public static class FixerEngine
 
     private static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
 
-    private enum AnalysisStatus { Eligible, AlreadyCompliant, Skipped }
-    private sealed record Analysis(AnalysisStatus Status, List<PairAnalysis> Pairs, List<TableAnalysis> Tables, string Reason)
+    private enum AnalysisStatus { Eligible, HeadingRemovalOnly, AlreadyCompliant, CompliantNoPhotos, Skipped }
+    private sealed record Analysis(AnalysisStatus Status, List<PairAnalysis> Pairs, List<TableAnalysis> Tables, Paragraph? PhotographHeading, string Reason)
     {
-        public static Analysis Skip(string reason) => new(AnalysisStatus.Skipped, new(), new(), reason);
+        public static Analysis Skip(string reason) => new(AnalysisStatus.Skipped, new(), new(), null, reason);
     }
 
     private sealed record TableAnalysis(Table Table, List<PairAnalysis> Pairs);
     private sealed record PairAnalysis(Paragraph ImageParagraph, Paragraph CaptionParagraph, string Caption, long Cx, long Cy, string RelationshipId);
     private sealed record PhotoSnapshot(string Caption, long Cx, long Cy, string Hash);
-    private sealed record DocumentSnapshot(List<PhotoSnapshot> Photos, List<string> UnrelatedTables, string PreservedText, List<string> Headers, List<string> Signatures, List<string> ValidationErrors);
-    private sealed record ConversionResult(bool ValidationPassed, int OriginalPhotoCount, int ConvertedPhotoCount, string Reason);
+    private sealed record DocumentSnapshot(List<PhotoSnapshot> Photos, List<string> UnrelatedTables, string PreservedText, List<string> Headers, List<string> Signatures, List<string> ValidationErrors, bool HeadingRemoved, bool FirstPhotoPageBreak);
+    private sealed record ConversionResult(bool ValidationPassed, int OriginalPhotoCount, int ConvertedPhotoCount, string Reason, bool HeadingRemoved = false);
 }

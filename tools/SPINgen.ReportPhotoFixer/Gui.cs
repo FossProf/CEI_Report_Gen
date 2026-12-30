@@ -249,7 +249,10 @@ public sealed class ResultsWindow : Window
         details.Children.Add(new TextBlock { Text = "Processing complete", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
         details.Children.Add(new TextBlock { Text = $"Documents discovered: {summary.Discovered}" });
         details.Children.Add(new TextBlock { Text = $"Documents converted: {summary.Converted}" });
+        details.Children.Add(new TextBlock { Text = $"Compliant total: {summary.Compliant}" });
+        details.Children.Add(new TextBlock { Text = $"Heading removed only: {summary.HeadingRemovedOnly}" });
         details.Children.Add(new TextBlock { Text = $"Already compliant: {summary.AlreadyCompliant}" });
+        details.Children.Add(new TextBlock { Text = $"Compliant — no photos: {summary.CompliantNoPhotos}" });
         details.Children.Add(new TextBlock { Text = $"Skipped: {summary.Skipped}" });
         details.Children.Add(new TextBlock { Text = $"Failed: {summary.Failed}" });
         Grid.SetRow(details, 0);
