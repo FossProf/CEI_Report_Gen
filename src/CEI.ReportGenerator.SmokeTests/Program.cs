@@ -2907,8 +2907,9 @@ static void AssertPhotoParagraphStructure(Body body, int photoCount)
     Assert(imageParagraphs.All(p => p.Ancestors<Table>().Count() == 0), "photo paragraphs are outside tables");
     Assert(imageParagraphs.All(p => p.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value == JustificationValues.Center), "photo paragraphs are centered");
     Assert(imageParagraphs.All(p => p.ParagraphProperties?.GetFirstChild<KeepNext>() is not null), "photo paragraphs keep their captions together");
+    Assert(imageParagraphs.All(p => p.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>()?.After?.Value == "0"), "photo paragraphs have no trailing spacing before captions");
     Assert(captions.All(p => p.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value == JustificationValues.Center), "photo captions are centered");
-    Assert(captions.All(p => p.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>()?.After?.Value == "0"), "photo captions have no trailing spacing");
+    Assert(captions.All(p => p.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>()?.After?.Value == "480"), "photo captions leave two lines before the next photo");
     Assert(imageParagraphs.Zip(captions).All(pair => pair.First.NextSibling<Paragraph>() == pair.Second), "each caption immediately follows its photo");
 
     for (var i = 0; i < imageParagraphs.Count; i++)

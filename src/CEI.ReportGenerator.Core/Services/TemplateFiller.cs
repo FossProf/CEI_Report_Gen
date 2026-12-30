@@ -51,7 +51,8 @@ public static class TemplateFiller
 
     private const long EmuPerTwip = 635;
     private const long PhotoPairCaptionAllowanceEmu = 360000;
-    private const long PhotoPairSeparationAllowanceEmu = 180000;
+    private const int PhotoCaptionGapTwips = 480; // two normal lines between image and caption
+    private const long PhotoCaptionGapEmu = PhotoCaptionGapTwips * EmuPerTwip;
     private const long PhotoPaginationSafetyAllowanceEmu = 180000;
 
     private static readonly string RelationshipNamespace =
@@ -443,8 +444,8 @@ public static class TemplateFiller
 
         for (var i = 0; i < photos.Count; i++)
         {
-            var imageParagraph = ClonePhotoParagraph(imageTemplate, keepWithNext: true, pageBreakBefore: i > 0 && i % 2 == 0, clearContent: true);
-            var captionParagraph = ClonePhotoParagraph(captionTemplate, keepWithNext: false, pageBreakBefore: false, clearContent: false);
+            var imageParagraph = ClonePhotoParagraph(imageTemplate, keepWithNext: true, pageBreakBefore: i > 0 && i % 2 == 0, spacingAfterTwips: 0, clearContent: true);
+            var captionParagraph = ClonePhotoParagraph(captionTemplate, keepWithNext: false, pageBreakBefore: false, spacingAfterTwips: PhotoCaptionGapTwips, clearContent: false);
             table.InsertBeforeSelf(imageParagraph);
             imageParagraph.InsertAfterSelf(captionParagraph);
             InsertPhoto(mainPart, imageParagraph, photos[i], ref photoId, maxWidthEmu, maxHeightEmu);
@@ -453,7 +454,7 @@ public static class TemplateFiller
         table.Remove();
     }
 
-    private static Paragraph ClonePhotoParagraph(Paragraph source, bool keepWithNext, bool pageBreakBefore, bool clearContent)
+    private static Paragraph ClonePhotoParagraph(Paragraph source, bool keepWithNext, bool pageBreakBefore, int spacingAfterTwips, bool clearContent)
     {
         var paragraph = (Paragraph)source.CloneNode(true);
         if (clearContent)
@@ -470,7 +471,7 @@ public static class TemplateFiller
         properties.RemoveAllChildren<PageBreakBefore>();
         if (keepWithNext) properties.AppendChild(new KeepNext());
         if (pageBreakBefore) properties.AppendChild(new PageBreakBefore());
-        properties.AppendChild(new SpacingBetweenLines { Before = "0", After = "0", Line = "240", LineRule = LineSpacingRuleValues.Auto });
+        properties.AppendChild(new SpacingBetweenLines { Before = "0", After = spacingAfterTwips.ToString(CultureInfo.InvariantCulture), Line = "240", LineRule = LineSpacingRuleValues.Auto });
         properties.AppendChild(new Justification { Val = JustificationValues.Center });
         return paragraph;
     }
@@ -489,7 +490,7 @@ public static class TemplateFiller
         var bottom = (pageMargin?.Bottom?.Value ?? 1440) * EmuPerTwip;
         var usableWidth = Math.Max(1, pageWidth - left - right);
         var usableHeight = Math.Max(1, pageHeight - top - bottom);
-        var overhead = (PhotoPairCaptionAllowanceEmu * 2) + PhotoPairSeparationAllowanceEmu + PhotoPaginationSafetyAllowanceEmu;
+        var overhead = (PhotoPairCaptionAllowanceEmu * 2) + (PhotoCaptionGapEmu * 2) + PhotoPaginationSafetyAllowanceEmu;
         var maxHeight = Math.Max(1, (usableHeight - overhead) / 2);
         return (usableWidth, maxHeight);
     }

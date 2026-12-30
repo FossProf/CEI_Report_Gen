@@ -15,10 +15,10 @@ LM1.1 changes the legacy report generator's photograph section only. The previou
 `TemplateFiller.FillPhotoSlots` now:
 
 - derives usable width and height from the document section's page size and margins;
-- reserves caption, separation and pagination safety allowance before calculating the maximum height for two photographs per page;
+- reserves caption, two-line caption-to-next-photo spacing and pagination safety allowance before calculating the maximum height for two photographs per page;
 - scales each source image down as needed while preserving its aspect ratio and `NoChangeAspect` lock;
 - clones the template image and caption paragraph formatting into body-level paragraphs;
-- keeps each image with its following caption and inserts a page break before photographs 3, 5, and so on;
+- keeps each image immediately with its following caption, leaves two normal text lines after each caption before the next photograph, and inserts a page break before photographs 3, 5, and so on;
 - removes the original photo placeholder table and instruction paragraph; and
 - leaves unrelated narrative, report tables, headers, signatures and logos on their existing paths.
 
@@ -38,7 +38,7 @@ Results:
 
 - Release smoke build: PASS, 0 warnings and 0 errors.
 - Production-path smoke execution: PASS, 869 assertion lines, ending with `ALL SMOKE TESTS PASSED`.
-- Photo coverage includes 0, 1, 2, 3, 4 and 5 photographs, including paragraph/caption adjacency, centered formatting, positive dimensions, aspect-ratio preservation, no photo drawings in tables, and a page break after each pair.
+- Photo coverage includes 0, 1, 2, 3, 4 and 5 photographs, including zero spacing between each photo and caption, two-line spacing after each caption, centered formatting, positive dimensions, aspect-ratio preservation, no photo drawings in tables, and a page break after each pair.
 - Existing report content checks, signatures, headers/logos, validation checks, failure-safety checks and repository hygiene checks remained passing.
 - The dependency vulnerability audit completed against the legacy baseline and reported the pre-existing transitive `System.IO.Packaging 8.0.0` high advisories (`GHSA-f32c-w444-8ppv` and `GHSA-qj66-m88j-hmgj`). Dependency remediation is outside LM1.1 and no package was changed.
 - The isolated UAT publish contains `CEI.ReportGenerator.App.exe` and its dependencies under `tmp/lm11-uat-review/`.
@@ -50,7 +50,7 @@ The automated verification inspects the generated OpenXML produced by the actual
 
 Use the isolated executable in `tmp/lm11-uat-review/CEI.ReportGenerator.App.exe` and synthetic project data. Generate reports with 0, 1, 2, 3 and 5 photographs and confirm that:
 
-1. each photograph is centered and followed by its matching caption;
+1. each photograph is centered, followed immediately by its matching caption, then separated from the next photograph by two visible line spaces;
 2. no photograph is inside a visible table;
 3. no page contains more than two photographs;
 4. a third photograph begins on a new page;
