@@ -11,9 +11,9 @@ public static class OverviewWorkspaceDefinition
     {
         var frames = new[]
         {
-            new FrameDefinition(RecentProjectsFrameId, "Recent Projects", 6, 1, new FramePlacement(RecentProjectsFrameId, 0, 0, 6, 1)),
-            new FrameDefinition(RecentReportsFrameId, "Recent Reports", 6, 1, new FramePlacement(RecentReportsFrameId, 6, 0, 6, 1)),
-            new FrameDefinition(QuickActionsFrameId, "Quick Actions", 12, 1, new FramePlacement(QuickActionsFrameId, 0, 1, 12, 1))
+            new FrameDefinition(RecentProjectsFrameId, "Recent Projects", 3, 1, new FramePlacement(RecentProjectsFrameId, 0, 0, 6, 1)),
+            new FrameDefinition(RecentReportsFrameId, "Recent Reports", 3, 1, new FramePlacement(RecentReportsFrameId, 6, 0, 6, 1)),
+            new FrameDefinition(QuickActionsFrameId, "Quick Actions", 6, 1, new FramePlacement(QuickActionsFrameId, 0, 1, 12, 1))
         };
         return new WorkspaceDefinition(WorkspaceId, frames, frames.Select(frame => frame.DefaultPlacement).ToArray());
     }

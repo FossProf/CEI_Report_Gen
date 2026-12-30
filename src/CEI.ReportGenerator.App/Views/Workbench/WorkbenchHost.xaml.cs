@@ -25,6 +25,8 @@ public partial class WorkbenchHost : UserControl
     private string? _selectedFrameId;
     private Point _resizeFrameOrigin;
     private bool _hasResizeAnchor;
+    private double _resizeRightOffset;
+    private double _resizeBottomOffset;
     private string? _guideSignature;
 
     public bool IsLayoutEditMode { get; set; }
@@ -89,8 +91,8 @@ public partial class WorkbenchHost : UserControl
         var gridPointer = TranslatePoint(hostPointer, LayoutGrid);
         if (!double.IsFinite(gridPointer.X) || !double.IsFinite(gridPointer.Y) || gridPointer.X < 0 || gridPointer.Y < 0 || gridPointer.X > LayoutGrid.ActualWidth || gridPointer.Y > LayoutGrid.ActualHeight)
             return false;
-        var right = gridPointer.X;
-        var bottom = gridPointer.Y;
+        var right = gridPointer.X + _resizeRightOffset;
+        var bottom = gridPointer.Y + _resizeBottomOffset;
         if (!double.IsFinite(_resizeFrameOrigin.X) || !double.IsFinite(_resizeFrameOrigin.Y) || right <= _resizeFrameOrigin.X || bottom <= _resizeFrameOrigin.Y)
             return false;
         var columnWidth = ColumnWidth;
@@ -264,7 +266,11 @@ public partial class WorkbenchHost : UserControl
             return false;
         }
         var applied = ApplyLayout(candidate, _contentByFrameId);
-        if (applied) EnsureEditDestinationRow();
+        if (applied)
+        {
+            EnsureEditDestinationRow();
+            if (IsLayoutEditMode) ConfigureEditRows(true);
+        }
         return applied;
     }
 
@@ -286,6 +292,10 @@ public partial class WorkbenchHost : UserControl
         if (_frames.TryGetValue(frameId, out var frame))
         {
             _resizeFrameOrigin = frame.TranslatePoint(new Point(0, 0), LayoutGrid);
+            var pointer = Mouse.GetPosition(LayoutGrid);
+            _resizeRightOffset = frame.ActualWidth - (pointer.X - _resizeFrameOrigin.X);
+            _resizeBottomOffset = frame.ActualHeight - (pointer.Y - _resizeFrameOrigin.Y);
+            if (!double.IsFinite(_resizeRightOffset) || !double.IsFinite(_resizeBottomOffset)) return;
             _hasResizeAnchor = true;
         }
     }
@@ -312,6 +322,7 @@ public partial class WorkbenchHost : UserControl
             LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
         else if (!enabled && LayoutGrid.RowDefinitions.Count > current.Max(p => p.Row + p.RowSpan))
             LayoutGrid.RowDefinitions.RemoveAt(LayoutGrid.RowDefinitions.Count - 1);
+        ConfigureEditRows(enabled);
         if (enabled) DrawEditGrid();
     }
 
@@ -398,6 +409,12 @@ public partial class WorkbenchHost : UserControl
         var occupiedExtent = _workspace.Placements.Count == 0 ? 0 : _workspace.Placements.Max(p => p.Row + p.RowSpan);
         if (occupiedExtent < WorkbenchLayoutValidator.MaximumRowCount && LayoutGrid.RowDefinitions.Count <= occupiedExtent)
             LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
+    }
+
+    private void ConfigureEditRows(bool enabled)
+    {
+        foreach (var row in LayoutGrid.RowDefinitions)
+            row.Height = enabled ? new GridLength(140, GridUnitType.Pixel) : GridLength.Auto;
     }
 
     public bool TryMapDrag(string frameId, double horizontalChange, double verticalChange, out int column, out int row)

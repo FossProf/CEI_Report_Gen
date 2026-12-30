@@ -33,8 +33,6 @@ public partial class MainWindow : Window
     private FramePlacement? _layoutPointerCandidate;
     private FramePlacement? _resizeStart;
     private bool _resizeActive;
-    private double _resizeDeltaX;
-    private double _resizeDeltaY;
     private IReadOnlyList<FramePlacement>? _resizeStartCandidate;
 
     public MainWindow()
@@ -133,7 +131,6 @@ public partial class MainWindow : Window
     {
         if (!_overviewLayoutEditSession.IsEditing) return;
         _resizeActive = true;
-        _resizeDeltaX = _resizeDeltaY = 0;
         _resizeStart = _overviewLayoutEditSession.CandidatePlacements.SingleOrDefault(item => item.FrameId == e.FrameId);
         _resizeStartCandidate = _overviewLayoutEditSession.CandidatePlacements.ToArray();
         _keyboardLayoutFrameId = e.FrameId;
@@ -144,9 +141,8 @@ public partial class MainWindow : Window
     private void OverviewWorkbench_ResizeDelta(object? sender, FrameResizeEventArgs e)
     {
         if (!_resizeActive || _resizeStart is null) return;
-        _resizeDeltaX += e.HorizontalChange;
-        _resizeDeltaY += e.VerticalChange;
-        if (!OverviewWorkbench.TryMapResize(_resizeStart, _resizeDeltaX, _resizeDeltaY, out var proposed))
+        var pointer = Mouse.GetPosition(OverviewWorkbench);
+        if (!OverviewWorkbench.TryMapResizePointer(_resizeStart, pointer, out var proposed))
         {
             OverviewWorkbench.ClearPlacementPreview();
             WorkspaceStatus.Text = "Resize rejected: pointer outside the editing grid.";

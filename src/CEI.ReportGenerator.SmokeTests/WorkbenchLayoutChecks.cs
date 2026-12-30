@@ -113,6 +113,21 @@ internal static class WorkbenchLayoutChecks
                 host.SetLayoutEditSurface(true);
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
                 Assert(host.IsLayoutEditMode && host.VisibleRowCount >= 3, "edit mode exposes a vacant destination row");
+                var measuredFrame = host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId];
+                var initialWidth = measuredFrame.ActualWidth;
+                var initialHeight = measuredFrame.ActualHeight;
+                var resizedWorkspace = new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[]
+                {
+                    new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 0, 9, 2),
+                    new FramePlacement(OverviewWorkspaceDefinition.RecentReportsFrameId, 9, 0, 3, 1),
+                    new FramePlacement(OverviewWorkspaceDefinition.QuickActionsFrameId, 0, 2, 12, 1)
+                });
+                Assert(host.ApplyLayout(resizedWorkspace, contents), "accepted resize layout applies to the live host");
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                Assert(measuredFrame.ActualWidth > initialWidth && measuredFrame.ActualHeight > initialHeight, "accepted horizontal and vertical spans change rendered frame dimensions");
+                Assert(Grid.GetColumnSpan(measuredFrame) == 9 && Grid.GetRowSpan(measuredFrame) == 2, "live frame receives the accepted resize spans");
+                Assert(host.ApplyPlacements(production.Placements), "resized host can be returned to the default layout");
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
                 host.ShowPlacementPreview(new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 2, 6, 1), true);
                 Assert(host.HasPlacementPreview, "actual host displays a noninteractive placement preview");
                 host.ClearPlacementPreview();
