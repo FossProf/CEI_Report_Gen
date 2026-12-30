@@ -5,7 +5,7 @@
 - Repository: `FossProf/CEI_Report_Gen`
 - Branch: `tools/legacy-report-photo-converter`
 - Starting commit: `601ee1b876279ca3b9267127cc037c60aca7f02e` (accepted LM1.1)
-- Implementation commit: recorded in the delivery history for this report.
+- Implementation commit: `b0b9fd15aa018d012123e6517bbeaa9b8e522779`.
 - Protected branches and the LM1.1 maintenance branch were not modified.
 
 LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen application feature, change report generation, modify templates or schemas, or require the SPINgen application, original templates, original photograph files, Word, network access or administrative privileges.
@@ -61,11 +61,11 @@ The tests inspect generated OpenXML and package data. Microsoft Word visual pagi
 
 ## UAT package
 
-The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
+The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `1913F18CBD6AE924A6ED5B02F7F63B3FE4A136D2B8533126ECD31AB2B4303837`; file length is 36,897,836 bytes; build timestamp is `2026-12-30T21:18:24.2345898Z`. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: recorded in the delivery history for this report. Build timestamp and executable hash should be captured from the final UAT publish before product-owner review.
+Source commit: `b0b9fd15aa018d012123e6517bbeaa9b8e522779`.
 
 Do not run the converter against production reports until technical review and product-owner UAT are complete.
 
