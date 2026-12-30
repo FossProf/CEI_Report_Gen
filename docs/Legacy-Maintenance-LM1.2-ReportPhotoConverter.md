@@ -6,7 +6,7 @@
 - Branch: `tools/legacy-report-photo-converter`
 - Starting commit: `0b24c67956c1b8aeed24a65a13484e18f9d6b728` (accepted LM1.2 baseline)
 - LM1.2b implementation commit: `ab55aa2`.
-- LM1.2c correction commit: recorded after the correction is committed.
+- LM1.2c correction commit: `3baf6bd`.
 - Protected branches and the LM1.1 maintenance branch were not modified.
 
 LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen application feature, change report generation, modify templates or schemas, or require the SPINgen application, original templates, original photograph files, Word, network access or administrative privileges.
@@ -85,7 +85,7 @@ The LM1.2c self-contained Windows x64 Release executable is published under `tmp
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: recorded after the LM1.2c correction is committed.
+Source commit: `3baf6bd`.
 
 ### Graphical UAT checklist
 
