@@ -4,8 +4,8 @@
 
 - Repository: `FossProf/CEI_Report_Gen`
 - Branch: `tools/legacy-report-photo-converter`
-- Starting commit: `601ee1b876279ca3b9267127cc037c60aca7f02e` (accepted LM1.1)
-- Implementation commit: `4be86034cbfee6be516915605dc0d96b3bd18878`.
+- Starting commit: `0b24c67956c1b8aeed24a65a13484e18f9d6b728` (accepted LM1.2 baseline)
+- LM1.2b implementation commit: recorded after the corrective changes are committed.
 - Protected branches and the LM1.1 maintenance branch were not modified.
 
 LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen application feature, change report generation, modify templates or schemas, or require the SPINgen application, original templates, original photograph files, Word, network access or administrative privileges.
@@ -27,6 +27,16 @@ Eligible reports are copied to a separate destination and converted in place onl
 - uses temporary output files, refuses existing destination files and continues after individual failures.
 
 Digitally signed packages, Word temporary files, corrupted/protected documents, unsupported documents and ambiguous structures are reported and skipped. Conversion never overwrites a source report.
+
+## LM1.2b compatibility correction
+
+The product-owner batch exposed a concrete compatibility defect: the post-conversion discovery path called `SingleOrDefault()` on every body paragraph containing drawings before checking whether the following paragraph was a `Photo N` caption. Unrelated paragraphs containing multiple inline drawings therefore threw `InvalidOperationException` (`Sequence contains more than one element`) even though they were not photograph candidates.
+
+The corrected structural discovery path first requires a drawing paragraph to be immediately followed by a recognizable photograph caption. It then requires exactly one inline drawing for that candidate and reports an explicit ambiguous/invalid classification otherwise. Validation uses the same strict rule; it does not select an arbitrary drawing or weaken the one-photo/one-caption contract. Unrelated multi-drawing narrative content remains untouched.
+
+Inspection and conversion records now include classification, processing stage, exception type, original photo count and converted photo count in the CSV log. Classifications distinguish recognized legacy, already compliant, zero-photo, unsupported historical layout, ambiguous, protected/signed and unexpected failure outcomes.
+
+Representative documents were generated through the accepted pre-LM1.1 report-generation path and exercised through the converter. The representative batch included table-based legacy reports with narrative, signatures/logos, page breaks, portrait/landscape sections, multiline captions and a zero-photo report. Three recognized legacy reports converted successfully after the correction; a deliberately corrupt package was isolated as a failure and a non-report was skipped without aborting the batch.
 
 ## Command-line use
 
@@ -54,20 +64,20 @@ src/CEI.ReportGenerator.SmokeTests/bin/Release/net8.0-windows/CEI.ReportGenerato
 Results:
 
 - Standalone WPF utility and fixture runner build: PASS, 0 warnings and 0 errors.
-- Standalone synthetic conversion and GUI contract suite: PASS, 25 assertions, including STA window construction and required control presence.
-- Fixtures covered recursive batches, five-photo and three-photo legacy reports, source byte preservation, unrelated tables, captions, already compliant reports, duplicate destinations, corrupt packages, digitally signed packages, ambiguous associations, zero-photo reports, non-SPINgen documents and isolated individual failures.
-- Existing SPINgen Release smoke suite: PASS, 874 assertions, ending with `ALL SMOKE TESTS PASSED`.
+- Standalone synthetic conversion and GUI contract suite: PASS, 29 assertions, including STA window construction, required control presence, the unrelated multiple-inline regression and actual pre-LM1.1 production-generated fixtures.
+- Fixtures covered recursive batches, five-photo and three-photo legacy reports, source byte preservation, unrelated tables, captions, already compliant reports, duplicate destinations, corrupt packages, digitally signed packages, ambiguous associations, zero-photo reports, non-SPINgen documents, isolated individual failures, and actual pre-LM1.1 production-generated reports that previously failed with `Sequence contains more than one element`.
+- Existing SPINgen Release smoke suite: PASS, 880 assertions, ending with `ALL SMOKE TESTS PASSED`.
 - Conversion validation checks photo counts, caption order/text, embedded image hashes, positive bounded dimensions, aspect-ratio preservation, aspect locks, paragraph spacing, pagination, unrelated tables/text, header/logo hashes, signature hashes and new OpenXML validation errors.
 
 The tests inspect generated OpenXML and package data. Microsoft Word visual pagination was not independently verified; product-owner UAT must review representative converted documents before any production reports are processed.
 
 ## UAT package
 
-The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `C47E0AD33657DAD4038E60FD91E766BD1310C64058DB7F9E0A2377C5B34CCC03`; file length is 73,358,363 bytes; build timestamp is `2026-12-30T21:48:09.8451110Z`. This publish includes the `[STAThread]` startup correction for WPF. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
+The corrected self-contained Windows x64 Release executable is published under `tmp/lm12b-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `A90B09772A4C81BC0FC298FC50D78E4A2AA58C9E1837D295BE6812D588C5FE93`; file length is 73,359,409 bytes; build timestamp is `2026-12-30T22:23:50.7288780Z`. The package includes representative production-path input reports, corrected output reports and a diagnostic CSV log. The representative batch converts three legacy reports, reports one intentionally corrupt package as failed and skips one non-report while continuing with the remaining documents.
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: `4be86034cbfee6be516915605dc0d96b3bd18878`.
+Source commit: recorded as the final LM1.2b commit after publication.
 
 ### Graphical UAT checklist
 
@@ -85,4 +95,4 @@ Do not run the converter against production reports until technical review and p
 
 ## Rollback and safety
 
-No production files were accessed or modified. To roll back the implementation before review, remove or revert the LM1.2 commits on this maintenance branch; the accepted LM1.1 commit remains available at `601ee1b876279ca3b9267127cc037c60aca7f02e`. Converted output is separate from source input and can be discarded without affecting originals.
+No production files were accessed or modified. To roll back the implementation before review, revert the LM1.2b commit on this maintenance branch; the LM1.2 baseline remains available at `0b24c67956c1b8aeed24a65a13484e18f9d6b728`. Converted output is separate from source input and can be discarded without affecting originals. The protected branches and prior release artifacts remain unchanged.

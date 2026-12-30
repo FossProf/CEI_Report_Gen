@@ -94,7 +94,12 @@ public sealed record ProcessingRecord(
     int OriginalPhotoCount,
     int ConvertedPhotoCount,
     string Validation,
-    string Reason);
+    string Reason)
+{
+    public string Classification { get; init; } = "Unknown";
+    public string Stage { get; init; } = "Unknown";
+    public string ExceptionType { get; init; } = "";
+}
 
 public sealed class ProcessingSummary
 {
@@ -110,7 +115,7 @@ public sealed class ProcessingSummary
     {
         foreach (var record in Records)
         {
-            writer.WriteLine($"{record.Status,-16} {record.SourcePath} ({record.OriginalPhotoCount} photo(s)) {record.Reason}");
+            writer.WriteLine($"{record.Status,-16} {record.SourcePath} ({record.OriginalPhotoCount} photo(s)) [{record.Classification}/{record.Stage}] {record.Reason}");
         }
 
         writer.WriteLine();
@@ -213,45 +218,52 @@ public static class FixerEngine
 
     private static ProcessingRecord Inspect(string path)
     {
+        var stage = "open";
         try
         {
             if (HasDigitalSignature(path))
-                return new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", "digitally signed document");
+                return new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", "digitally signed document") { Classification = "ProtectedOrSigned", Stage = "signature-check" };
 
             using var document = WordprocessingDocument.Open(path, false);
+            stage = "classify";
             var analysis = Analyze(document);
             return analysis.Status switch
             {
-                AnalysisStatus.Eligible => new(path, null, ProcessingStatus.Eligible, analysis.Pairs.Count, 0, "not-run", "legacy photograph section detected"),
-                AnalysisStatus.AlreadyCompliant => new(path, null, ProcessingStatus.AlreadyCompliant, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "already matches LM1.1 paragraph layout"),
-                _ => new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", analysis.Reason)
+                AnalysisStatus.Eligible => new(path, null, ProcessingStatus.Eligible, analysis.Pairs.Count, 0, "not-run", "legacy photograph section detected") { Classification = "RecognizedLegacy", Stage = stage },
+                AnalysisStatus.AlreadyCompliant => new(path, null, ProcessingStatus.AlreadyCompliant, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "already matches LM1.1 paragraph layout") { Classification = "AlreadyCompliant", Stage = stage },
+                _ => new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", analysis.Reason) { Classification = ClassificationForReason(analysis.Reason), Stage = stage }
             };
         }
         catch (Exception exception)
         {
-            return new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", SafeReason(exception));
+            return new(path, null, ProcessingStatus.Skipped, 0, 0, "not-run", SafeReason(exception)) { Classification = "UnexpectedFailure", Stage = stage, ExceptionType = exception.GetType().Name };
         }
     }
 
     private static ProcessingRecord ConvertOne(string source, string destination)
     {
         if (File.Exists(destination))
-            return new(source, destination, ProcessingStatus.Failed, 0, 0, "not-run", "destination already exists");
+            return new(source, destination, ProcessingStatus.Failed, 0, 0, "not-run", "destination already exists") { Classification = "DestinationConflict", Stage = "preflight" };
 
+        var stage = "open";
+        var detectedCount = 0;
         try
         {
             if (HasDigitalSignature(source))
-                return new(source, destination, ProcessingStatus.Skipped, 0, 0, "not-run", "digitally signed document");
+                return new(source, destination, ProcessingStatus.Skipped, 0, 0, "not-run", "digitally signed document") { Classification = "ProtectedOrSigned", Stage = "signature-check" };
 
             using (var readOnly = WordprocessingDocument.Open(source, false))
             {
+                stage = "classify";
                 var analysis = Analyze(readOnly);
+                detectedCount = analysis.Pairs.Count;
                 if (analysis.Status == AnalysisStatus.AlreadyCompliant)
-                    return new(source, destination, ProcessingStatus.AlreadyCompliant, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "already matches LM1.1 paragraph layout");
+                    return new(source, destination, ProcessingStatus.AlreadyCompliant, analysis.Pairs.Count, analysis.Pairs.Count, "passed", "already matches LM1.1 paragraph layout") { Classification = "AlreadyCompliant", Stage = stage };
                 if (analysis.Status != AnalysisStatus.Eligible)
-                    return new(source, destination, ProcessingStatus.Skipped, 0, 0, "not-run", analysis.Reason);
+                    return new(source, destination, ProcessingStatus.Skipped, analysis.Pairs.Count, 0, "not-run", analysis.Reason) { Classification = ClassificationForReason(analysis.Reason), Stage = stage };
             }
 
+            stage = "copy";
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             var temporary = destination + ".tmp-" + Guid.NewGuid().ToString("N");
             try
@@ -260,15 +272,17 @@ public static class FixerEngine
                 ConversionResult conversion;
                 using (var document = WordprocessingDocument.Open(temporary, true))
                 {
+                    stage = "convert";
                     conversion = ApplyConversion(document);
                     document.MainDocumentPart!.Document.Save();
                 }
 
                 if (!conversion.ValidationPassed)
-                    return new(source, destination, ProcessingStatus.Failed, conversion.OriginalPhotoCount, conversion.ConvertedPhotoCount, "failed", conversion.Reason);
+                    return new(source, destination, ProcessingStatus.Failed, conversion.OriginalPhotoCount, conversion.ConvertedPhotoCount, "failed", conversion.Reason) { Classification = "ValidationFailure", Stage = "validate" };
 
+                stage = "publish";
                 File.Move(temporary, destination, overwrite: false);
-                return new(source, destination, ProcessingStatus.Converted, conversion.OriginalPhotoCount, conversion.ConvertedPhotoCount, "passed", "LM1.1 formatting applied and independently validated");
+                return new(source, destination, ProcessingStatus.Converted, conversion.OriginalPhotoCount, conversion.ConvertedPhotoCount, "passed", "LM1.1 formatting applied and independently validated") { Classification = "Converted", Stage = stage };
             }
             finally
             {
@@ -278,7 +292,7 @@ public static class FixerEngine
         }
         catch (Exception exception)
         {
-            return new(source, destination, ProcessingStatus.Failed, 0, 0, "failed", SafeReason(exception));
+            return new(source, destination, ProcessingStatus.Failed, detectedCount, 0, "failed", SafeReason(exception)) { Classification = "UnexpectedFailure", Stage = stage, ExceptionType = exception.GetType().Name };
         }
     }
 
@@ -423,32 +437,60 @@ public static class FixerEngine
         if (tables.Count > 0)
             return new Analysis(AnalysisStatus.Eligible, tables.SelectMany(t => t.Pairs).ToList(), tables, "legacy photograph tables detected");
 
-        var compliant = FindCompliantPairs(body);
+        var compliant = FindCompliantPairs(body, out var complianceIssue);
+        if (complianceIssue is not null)
+            return Analysis.Skip(complianceIssue);
         if (compliant.Count > 0)
             return new Analysis(AnalysisStatus.AlreadyCompliant, compliant, new(), "already matches LM1.1 paragraph layout");
+        var bodyText = body.InnerText;
+        if (bodyText.Contains("PHOTO DOCUMENTATION", StringComparison.OrdinalIgnoreCase) && !body.Descendants<DW.Inline>().Any())
+            return Analysis.Skip("zero-photo report with no embedded photographs");
+        if (body.Descendants<DW.Inline>().Any() || bodyText.Contains("Photo ", StringComparison.OrdinalIgnoreCase))
+            return Analysis.Skip("unsupported historical photo layout; no confident photograph-caption association");
         return Analysis.Skip("no recognizable SPINgen legacy photograph section");
     }
 
-    private static List<PairAnalysis> FindCompliantPairs(Body body)
+    private static string ClassificationForReason(string reason)
     {
+        if (reason.Contains("ambiguous", StringComparison.OrdinalIgnoreCase)) return "Ambiguous";
+        if (reason.Contains("zero-photo", StringComparison.OrdinalIgnoreCase)) return "ZeroPhoto";
+        if (reason.Contains("unsupported", StringComparison.OrdinalIgnoreCase)) return "UnsupportedHistoricalLayout";
+        return "UnsupportedOrNonSpin";
+    }
+
+    private static List<PairAnalysis> FindCompliantPairs(Body body, out string? issue)
+    {
+        issue = null;
         var paragraphs = body.Elements<Paragraph>().ToList();
         var pairs = new List<PairAnalysis>();
         for (var i = 0; i < paragraphs.Count - 1; i++)
         {
             var imageParagraph = paragraphs[i];
             var captionParagraph = paragraphs[i + 1];
-            var inline = imageParagraph.Descendants<DW.Inline>().SingleOrDefault();
-            if (inline is null || !PhotoCaption.IsMatch(ParagraphText(captionParagraph)))
+            var drawings = imageParagraph.Descendants<DW.Inline>().ToList();
+            if (drawings.Count == 0 || !PhotoCaption.IsMatch(ParagraphText(captionParagraph)))
                 continue;
+            if (drawings.Count != 1)
+            {
+                issue = "ambiguous photo-caption candidate contains multiple inline drawings";
+                return new();
+            }
+            var inline = drawings[0];
             var blip = inline.Descendants<A.Blip>().FirstOrDefault();
             if (blip?.Embed?.Value is null || inline.Extent?.Cx?.Value is not > 0 || inline.Extent.Cy?.Value is not > 0)
-                continue;
+            {
+                issue = "photo-caption candidate has no usable image relationship or dimensions";
+                return new();
+            }
             var imageSpacing = imageParagraph.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
             var captionSpacing = captionParagraph.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
             if (imageParagraph.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value != JustificationValues.Center ||
                 captionParagraph.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value != JustificationValues.Center ||
                 imageSpacing?.After?.Value != "0" || captionSpacing?.Before?.Value != "0" || captionSpacing.After?.Value != "480")
-                continue;
+            {
+                issue = "partially compliant photograph paragraphs do not meet LM1.1 formatting requirements";
+                return new();
+            }
             pairs.Add(new PairAnalysis(imageParagraph, captionParagraph, ParagraphText(captionParagraph), inline.Extent.Cx.Value, inline.Extent.Cy.Value, blip.Embed.Value));
             i++;
         }
@@ -477,7 +519,9 @@ public static class FixerEngine
     {
         var main = document.MainDocumentPart!;
         var body = main.Document.Body!;
-        var pairs = FindCompliantPairs(body);
+        var pairs = FindCompliantPairs(body, out var complianceIssue);
+        if (complianceIssue is not null)
+            return new(false, original.Photos.Count, pairs.Count, complianceIssue);
         if (pairs.Count != expectedCount)
             return new(false, original.Photos.Count, pairs.Count, "converted photograph count does not match original");
         if (!pairs.Select(p => p.Caption).SequenceEqual(original.Photos.Select(p => p.Caption), StringComparer.Ordinal))
@@ -486,7 +530,10 @@ public static class FixerEngine
         for (var i = 0; i < pairs.Count; i++)
         {
             var pair = pairs[i];
-            var inline = pair.ImageParagraph.Descendants<DW.Inline>().Single();
+            var drawings = pair.ImageParagraph.Descendants<DW.Inline>().ToList();
+            if (drawings.Count != 1)
+                return new(false, original.Photos.Count, pairs.Count, "validated photo paragraph does not contain exactly one inline drawing");
+            var inline = drawings[0];
             if (pair.ImageParagraph.Ancestors<Table>().Any() || inline.Ancestors<Table>().Any())
                 return new(false, original.Photos.Count, pairs.Count, "converted photograph remains inside a table");
             if (pair.ImageParagraph.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value != JustificationValues.Center || pair.CaptionParagraph.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value != JustificationValues.Center)
@@ -622,10 +669,10 @@ public static class FixerEngine
         if (File.Exists(path))
             path = Path.Combine(destination, "conversion-log-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".csv");
         using var writer = new StreamWriter(path, false, new UTF8Encoding(false));
-        writer.WriteLine("OriginalFile,DestinationFile,Status,OriginalPhotoCount,ConvertedPhotoCount,Validation,Reason");
+        writer.WriteLine("OriginalFile,DestinationFile,Status,Classification,Stage,ExceptionType,OriginalPhotoCount,ConvertedPhotoCount,Validation,Reason");
         foreach (var record in summary.Records)
         {
-            writer.WriteLine(string.Join(',', new[] { record.SourcePath, record.DestinationPath ?? "", record.Status.ToString(), record.OriginalPhotoCount.ToString(), record.ConvertedPhotoCount.ToString(), record.Validation, record.Reason }.Select(Csv)));
+            writer.WriteLine(string.Join(',', new[] { record.SourcePath, record.DestinationPath ?? "", record.Status.ToString(), record.Classification, record.Stage, record.ExceptionType, record.OriginalPhotoCount.ToString(), record.ConvertedPhotoCount.ToString(), record.Validation, record.Reason }.Select(Csv)));
         }
         summary.LogPath = path;
         return path;

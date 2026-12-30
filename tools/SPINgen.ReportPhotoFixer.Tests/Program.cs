@@ -90,6 +90,7 @@ try
     Assert(File.Exists(Path.Combine(output, "legacy.docx")), "top-level converted report is published");
     Assert(File.Exists(Path.Combine(output, "nested", "legacy-nested.docx")), "recursive relative directory is preserved");
     Assert(File.Exists(Path.Combine(output, "conversion-log.csv")), "CSV conversion log is written");
+    Assert(File.ReadAllLines(Path.Combine(output, "conversion-log.csv"))[0].Contains("Classification,Stage,ExceptionType", StringComparison.Ordinal), "CSV log includes diagnostic classification and failure-stage columns");
     Assert(Hash(legacy) == sourceHash, "source report remains byte-for-byte unchanged");
 
     var convertedScan = FixerEngine.Scan(output, recursive: true);
@@ -99,10 +100,13 @@ try
     using (var convertedDocument = WordprocessingDocument.Open(Path.Combine(output, "legacy.docx"), false))
     {
         var body = convertedDocument.MainDocumentPart!.Document.Body!;
-        var photoParagraphs = body.Elements<Paragraph>().Where(p => p.Descendants<DW.Inline>().Any()).ToList();
         var captions = body.Elements<Paragraph>().Where(p => p.InnerText.StartsWith("Photo ", StringComparison.Ordinal)).ToList();
+        var photoParagraphs = body.Elements<Paragraph>()
+            .Where(p => p.Descendants<DW.Inline>().Any() && p.NextSibling<Paragraph>() is { } next && next.InnerText.StartsWith("Photo ", StringComparison.Ordinal))
+            .ToList();
         Assert(photoParagraphs.Count == 5, "converted report retains all five photographs");
         Assert(captions.Count == 5, "converted report retains all five captions");
+        Assert(body.Descendants<DW.Inline>().Count() == 7, "unrelated paragraph with multiple inline drawings is preserved");
         Assert(body.Descendants<Table>().Count() == 1, "unrelated narrative table remains intact");
         Assert(photoParagraphs.All(p => p.Ancestors<Table>().Count() == 0), "converted photographs are outside tables");
         Assert(photoParagraphs[0].NextSibling<Paragraph>() == captions[0], "photo and caption remain adjacent");
@@ -117,6 +121,16 @@ try
     var single = FixerEngine.Convert(legacy, singleOutput, recursive: false);
     Assert(single.Converted == 1, "individual document conversion succeeds");
     Assert(File.Exists(Path.Combine(singleOutput, "legacy.docx")), "individual conversion uses the original filename");
+
+    var actualFixtureRoot = Environment.GetEnvironmentVariable("LM12B_LEGACY_FIXTURE_ROOT");
+    if (!string.IsNullOrWhiteSpace(actualFixtureRoot) && Directory.Exists(actualFixtureRoot))
+    {
+        var actualOutput = Path.Combine(root, "actual-production-output");
+        var actualSummary = FixerEngine.Convert(actualFixtureRoot, actualOutput, recursive: true);
+        Assert(actualSummary.Converted > 0, "actual pre-LM1.1 production-generated reports convert successfully");
+        Assert(actualSummary.Records.Where(r => r.Status == ProcessingStatus.Eligible || r.Status == ProcessingStatus.Converted)
+            .All(r => r.Status == ProcessingStatus.Converted), "actual production-generated eligible reports have no conversion failures");
+    }
 
     Console.WriteLine($"ALL LM1.2 UTILITY TESTS PASSED ({assertions} assertions)");
     return 0;
@@ -181,6 +195,11 @@ static void CreateLegacyReport(string path, int photoCount, bool includeNarrativ
     {
         body.Append(new Table(new TableProperties(), new TableGrid(new GridColumn { Width = "9000" }), new TableRow(new TableCell(new Paragraph(new Run(new Text("Unrelated narrative table")))))));
     }
+    var unrelatedOne = AddImage(main, TinyPngBytes(), 8001, 250000, 250000);
+    var unrelatedTwo = AddImage(main, TinyPngBytes(), 8002, 250000, 250000);
+    body.Append(new Paragraph(
+        new Run(CreateDrawing(main, unrelatedOne, 8001, 250000, 250000)),
+        new Run(CreateDrawing(main, unrelatedTwo, 8002, 250000, 250000))));
 
     var section = new SectionProperties(
         new PageSize { Width = 12240, Height = 15840 },
