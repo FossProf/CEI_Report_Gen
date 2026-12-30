@@ -2,7 +2,7 @@
 
 ## Status
 
-Implemented on `feature/application-modernization` from accepted F1.9 commit `74f94ba75e7986eef2c30d5aba4504f2838472ab`. This slice adds a registry-backed, edit-only toolbox for the three existing optional Overview widgets; it does not add new widgets, persistence or profiles.
+Implemented on `feature/application-modernization` from accepted F1.9 commit `74f94ba75e7986eef2c30d5aba4504f2838472ab`. Implementation commit: `4b0b667`. This slice adds a registry-backed, edit-only toolbox for the three existing optional Overview widgets; it does not add new widgets, persistence or profiles.
 
 ## Design
 
@@ -20,9 +20,11 @@ Implemented on `feature/application-modernization` from accepted F1.9 commit `74
 - Release solution build, dependency audit, locked restore checks and protected-artifact verification are required final gates and are recorded below after the final commit.
 - `UpdateTemplateTags` was not executed, per authorization.
 
+Final local verification: Release solution build PASS (0 warnings/errors); Debug solution build was blocked by the pre-existing SPINgen PID 14048 lock on the Debug Core DLL; dependency security audit PASS for normal and `win-x64`; 12 lock files unchanged; protected artifact comparison PASS (`476 expected`, `476 actual`, `0 missing`, `0 extra`, `0 size/SHA-256 mismatches`); standalone UpdateTemplateTags Release compilation PASS and it was not executed. Hosted Debug verification remains an external review gate.
+
 ## UAT build and instructions
 
-An isolated Release executable is produced under `tmp` after commit, without overwriting accepted F1.9 or historical artifacts. Use synthetic project data only. Launch the executable, choose Edit Layout, click Store on Recent Reports, confirm it disappears from the grid and appears in the Widget toolbox, then use Add or drag it to an empty grid location. Verify valid/invalid destination feedback, repeated store/recall, empty-workspace recovery, keyboard frame selection, Apply, Cancel, Reset and locked-mode hiding of the toolbox and Store controls. Restart should show the default three-frame layout; F1.9a does not persist layouts.
+Isolated Release UAT executable (built 2026-12-29 21:04:10 -05:00, Release, source commit `4b0b667`): `C:\Potential Projects\CEI Tools\CEI_Report_Gen\tmp\f19a-4b0b667-review\CEI.ReportGenerator.App.exe`. Use synthetic project data only. Launch the executable, choose Edit Layout, click Store on Recent Reports, confirm it disappears from the grid and appears in the Widget toolbox, then use Add or drag it to an empty grid location. Verify valid/invalid destination feedback, repeated store/recall, empty-workspace recovery, keyboard frame selection, Apply, Cancel, Reset and locked-mode hiding of the toolbox and Store controls. Restart should show the default three-frame layout; F1.9a does not persist layouts.
 
 ## Limitations and rollback
 
