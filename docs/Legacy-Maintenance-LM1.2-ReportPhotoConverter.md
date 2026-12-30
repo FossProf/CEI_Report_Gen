@@ -5,7 +5,7 @@
 - Repository: `FossProf/CEI_Report_Gen`
 - Branch: `tools/legacy-report-photo-converter`
 - Starting commit: `0b24c67956c1b8aeed24a65a13484e18f9d6b728` (accepted LM1.2 baseline)
-- LM1.2b implementation commit: recorded after the corrective changes are committed.
+- LM1.2b implementation commit: `ab55aa2`.
 - Protected branches and the LM1.1 maintenance branch were not modified.
 
 LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen application feature, change report generation, modify templates or schemas, or require the SPINgen application, original templates, original photograph files, Word, network access or administrative privileges.
@@ -77,7 +77,7 @@ The corrected self-contained Windows x64 Release executable is published under `
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: recorded as the final LM1.2b commit after publication.
+Source commit: `ab55aa2`.
 
 ### Graphical UAT checklist
 
