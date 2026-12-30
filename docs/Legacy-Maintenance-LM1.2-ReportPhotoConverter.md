@@ -5,7 +5,7 @@
 - Repository: `FossProf/CEI_Report_Gen`
 - Branch: `tools/legacy-report-photo-converter`
 - Starting commit: `601ee1b876279ca3b9267127cc037c60aca7f02e` (accepted LM1.1)
-- Implementation commit: `b0b9fd15aa018d012123e6517bbeaa9b8e522779`.
+- Implementation commit: `4be86034cbfee6be516915605dc0d96b3bd18878`.
 - Protected branches and the LM1.1 maintenance branch were not modified.
 
 LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen application feature, change report generation, modify templates or schemas, or require the SPINgen application, original templates, original photograph files, Word, network access or administrative privileges.
@@ -46,7 +46,7 @@ Commands run from the repository root:
 
 ```text
 dotnet build tools/SPINgen.ReportPhotoFixer.Tests/SPINgen.ReportPhotoFixer.Tests.csproj -c Release --no-restore -v:minimal
-tools/SPINgen.ReportPhotoFixer.Tests/bin/Release/net8.0/SPINgen.ReportPhotoFixer.Tests.exe
+tools/SPINgen.ReportPhotoFixer.Tests/bin/Release/net8.0-windows/SPINgen.ReportPhotoFixer.Tests.exe
 dotnet build src/CEI.ReportGenerator.SmokeTests/CEI.ReportGenerator.SmokeTests.csproj -c Release --no-restore -v:minimal
 src/CEI.ReportGenerator.SmokeTests/bin/Release/net8.0-windows/CEI.ReportGenerator.SmokeTests.exe
 ```
@@ -63,11 +63,11 @@ The tests inspect generated OpenXML and package data. Microsoft Word visual pagi
 
 ## UAT package
 
-The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its final hash and timestamp are recorded after the amended GUI build is published. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
+The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `70E632E14C1B0BD7465981236149B7F82C5FE94928661BEA8EEA29B3C763A20B`; file length is 73,358,337 bytes; build timestamp is `2026-12-30T21:29:45.5541418Z`. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: recorded in the amended delivery commit for this report.
+Source commit: `4be86034cbfee6be516915605dc0d96b3bd18878`.
 
 ### Graphical UAT checklist
 
