@@ -32,7 +32,7 @@ F1.8a makes the header interaction transactional: start/delta/completion/cancel 
 
 F1.8b applies a valid completed drag through the same checked host pathway used by keyboard movement and Reset. The final pointer destination is revalidated with the captured pointer-to-frame anchor; failed or cancelled completion preserves the previous candidate without leaving edit mode.
 
-F1.9 adds visible registered frame titles, edit-only drag grips and resize handles. Resize candidates use actual host geometry and the same validator/session pathway as movement; Ctrl+Shift+Arrow is the keyboard resize equivalent. Preview remains non-persistent and does not reparent content. Dynamic widget membership remains deferred until a future toolbox contract resolves the host's fixed required-frame and unique-content ownership assumptions.
+F1.9 adds visible registered frame titles, edit-only drag grips and resize handles. Resize candidates use actual host geometry and the same validator/session pathway as movement; Ctrl+Shift+Arrow is the keyboard resize equivalent. F1.9a adds `WorkbenchWidgetRegistry`, optional/required membership validation, an edit-only right-side toolbox, transactional store/recall and retired-frame reuse. Preview remains non-persistent and does not reparent content; all three current Overview widgets remain optional and their application commands remain available outside the workbench.
 
 ## Future contracts
 
@@ -40,4 +40,4 @@ Normal mode keeps frames locked and interactive. A future Layout Edit Mode may e
 
 ## Migration strategy and deferrals
 
-F1.6 migrates only Recent Projects, Recent Reports and Quick Actions. ProjectWindow, ReportEditorWindow, Historical Importer and all other standalone windows remain unchanged. F1.7 is reserved for shell and workspace navigation; F1.8/F1.9 for layout editing, resizing and collision management; F1.10/F1.11 for layout persistence and named profiles. No dependency, plugin, MVVM, service locator or docking framework was introduced.
+F1.6 migrates only Recent Projects, Recent Reports and Quick Actions. ProjectWindow, ReportEditorWindow, Historical Importer and all other standalone windows remain unchanged. F1.7 is reserved for shell and workspace navigation; F1.8/F1.9 for layout editing, resizing and collision management; F1.9a for bounded dynamic membership and toolbox recall; F1.10/F1.11 for layout persistence and named profiles. No dependency, plugin, MVVM, service locator or docking framework was introduced.

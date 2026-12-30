@@ -12,7 +12,10 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Grid Margin="0,0,0,8" MinHeight="24">
                 <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitleText}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                <TextBlock x:Name="DragGrip" Text="≡" FontSize="16" Foreground="#6B7280" HorizontalAlignment="Right" Margin="0,0,4,0" Visibility="Collapsed"/>
+                <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Panel.ZIndex="3">
+                    <Button x:Name="RemoveButton" Content="Store" ToolTip="Store this widget in the layout toolbox" Padding="6,2" Margin="0,0,6,0" Visibility="Collapsed" Click="RemoveButton_Click"/>
+                    <TextBlock x:Name="DragGrip" Text="≡" FontSize="16" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,4,0" Visibility="Collapsed"/>
+                </StackPanel>
                 <Thumb x:Name="HeaderThumb" Background="Transparent" IsHitTestVisible="False">
                     <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template>
                 </Thumb>

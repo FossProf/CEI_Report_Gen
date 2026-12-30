@@ -12,6 +12,7 @@ namespace CEI.ReportGenerator.App.Views.Workbench;
 public partial class WorkbenchHost : UserControl
 {
     private Dictionary<string, WorkbenchFrame> _frames = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, WorkbenchFrame> _retiredFrames = new(StringComparer.Ordinal);
     private WorkspaceDefinition? _workspace;
     private IReadOnlyDictionary<string, UIElement> _contentByFrameId = new Dictionary<string, UIElement>(StringComparer.Ordinal);
     private string? _activeDragFrameId;
@@ -38,12 +39,32 @@ public partial class WorkbenchHost : UserControl
     public event EventHandler<FrameDragLifecycleEventArgs>? ResizeStarted;
     public event EventHandler<FrameDragLifecycleEventArgs>? ResizeCompleted;
     public event EventHandler<FrameDragLifecycleEventArgs>? ResizeCancelled;
+    public event EventHandler<FrameDragLifecycleEventArgs>? FrameRemoveRequested;
+    public event EventHandler<WidgetDropEventArgs>? WidgetDragOver;
+    public event EventHandler<WidgetDropEventArgs>? WidgetDropRequested;
 
     public WorkbenchHost()
     {
         InitializeComponent();
         LayoutGrid.SizeChanged += (_, _) => { if (IsLayoutEditMode) DrawEditGrid(); };
         LayoutGrid.LayoutUpdated += (_, _) => { if (IsLayoutEditMode) RecalculateGuides(); };
+        DragOver += (_, args) =>
+        {
+            if (IsLayoutEditMode && args.Data.GetDataPresent(DataFormats.StringFormat))
+            {
+                args.Effects = DragDropEffects.Copy;
+                WidgetDragOver?.Invoke(this, new WidgetDropEventArgs((string)args.Data.GetData(DataFormats.StringFormat), args.GetPosition(this)));
+                args.Handled = true;
+            }
+        };
+        Drop += (_, args) =>
+        {
+            if (IsLayoutEditMode && args.Data.GetDataPresent(DataFormats.StringFormat))
+            {
+                WidgetDropRequested?.Invoke(this, new WidgetDropEventArgs((string)args.Data.GetData(DataFormats.StringFormat), args.GetPosition(this)));
+                args.Handled = true;
+            }
+        };
     }
 
     public string LastDiagnostic { get; private set; } = string.Empty;
@@ -156,15 +177,22 @@ public partial class WorkbenchHost : UserControl
                 }
                 else
                 {
-                    var created = new WorkbenchFrame(definition.FrameId, definition.DisplayTitle, null);
-                    created.HeaderDragStarted += OnFrameHeaderDragStarted;
-                    created.HeaderDragDelta += OnFrameHeaderDragDelta;
-                    created.HeaderDragCompleted += OnFrameHeaderDragCompleted;
-                    created.HeaderDragCancelled += OnFrameHeaderDragCancelled;
-                    created.ResizeStarted += OnFrameResizeStarted;
-                    created.ResizeDelta += OnFrameResizeDelta;
-                    created.ResizeCompleted += OnFrameResizeCompleted;
-                    created.ResizeCancelled += OnFrameResizeCancelled;
+                    var reused = _retiredFrames.Remove(definition.FrameId, out var retired) && retired is not null;
+                    var created = reused
+                        ? retired!
+                        : new WorkbenchFrame(definition.FrameId, definition.DisplayTitle, null);
+                    if (!reused)
+                    {
+                        created.HeaderDragStarted += OnFrameHeaderDragStarted;
+                        created.HeaderDragDelta += OnFrameHeaderDragDelta;
+                        created.HeaderDragCompleted += OnFrameHeaderDragCompleted;
+                        created.HeaderDragCancelled += OnFrameHeaderDragCancelled;
+                        created.ResizeStarted += OnFrameResizeStarted;
+                        created.ResizeDelta += OnFrameResizeDelta;
+                        created.ResizeCompleted += OnFrameResizeCompleted;
+                        created.ResizeCancelled += OnFrameResizeCancelled;
+                        created.RemoveRequested += OnFrameRemoveRequested;
+                    }
                     candidateFrames[placement.FrameId] = created;
                 }
             }
@@ -189,6 +217,7 @@ public partial class WorkbenchHost : UserControl
                 foreach (var removed in oldFrames.Where(pair => !candidateFrames.ContainsKey(pair.Key)).Select(pair => pair.Value))
                 {
                     removed.UpdateContent(null);
+                    _retiredFrames[removed.FrameId] = removed;
                 }
 
                 foreach (var placement in resolution.Placements)
@@ -318,9 +347,10 @@ public partial class WorkbenchHost : UserControl
         if (_workspace is null) return;
         var current = _workspace.Placements.ToArray();
         ApplyLayout(new WorkspaceDefinition(_workspace.WorkspaceId, _workspace.Frames, current, _workspace.ColumnCount), _contentByFrameId);
-        if (enabled && LayoutGrid.RowDefinitions.Count <= current.Max(p => p.Row + p.RowSpan))
+        var occupiedExtent = current.Length == 0 ? 0 : current.Max(p => p.Row + p.RowSpan);
+        if (enabled && LayoutGrid.RowDefinitions.Count <= occupiedExtent)
             LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(120) });
-        else if (!enabled && LayoutGrid.RowDefinitions.Count > current.Max(p => p.Row + p.RowSpan))
+        else if (!enabled && LayoutGrid.RowDefinitions.Count > occupiedExtent && occupiedExtent > 0)
             LayoutGrid.RowDefinitions.RemoveAt(LayoutGrid.RowDefinitions.Count - 1);
         ConfigureEditRows(enabled);
         if (enabled) DrawEditGrid();
@@ -494,6 +524,12 @@ public partial class WorkbenchHost : UserControl
         if (sender is WorkbenchFrame frame) { ResizeCancelled?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId)); EndPointerResize(); }
     }
 
+    private void OnFrameRemoveRequested(object? sender, EventArgs args)
+    {
+        if (sender is WorkbenchFrame frame && IsLayoutEditMode)
+            FrameRemoveRequested?.Invoke(this, new FrameDragLifecycleEventArgs(frame.FrameId));
+    }
+
     private bool CanOwnContent(string frameId, UIElement content, IReadOnlySet<string> candidateIds)
     {
         var currentOwner = _frames.FirstOrDefault(pair => ReferenceEquals(pair.Value.ContentInstance, content));
@@ -523,4 +559,10 @@ public partial class WorkbenchHost : UserControl
         public bool Equals(UIElement? x, UIElement? y) => ReferenceEquals(x, y);
         public int GetHashCode(UIElement? obj) => obj is null ? 0 : RuntimeHelpers.GetHashCode(obj);
     }
+}
+
+public sealed class WidgetDropEventArgs(string frameId, Point pointer) : EventArgs
+{
+    public string FrameId { get; } = frameId;
+    public Point Pointer { get; } = pointer;
 }

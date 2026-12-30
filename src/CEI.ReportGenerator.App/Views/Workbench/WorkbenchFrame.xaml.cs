@@ -44,10 +44,12 @@ public partial class WorkbenchFrame : UserControl
     public event EventHandler<FrameResizeEventArgs>? ResizeDelta;
     public event EventHandler? ResizeCompleted;
     public event EventHandler? ResizeCancelled;
+    public event EventHandler? RemoveRequested;
 
     public void SetEditVisuals(bool editing)
     {
         DragGrip.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        RemoveButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         HeaderThumb.IsHitTestVisible = editing;
         ResizeThumb.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         FrameBorder.BorderBrush = editing ? (Brush)FindResource("EditFrameBorderBrush") : _normalBorderBrush;
@@ -65,6 +67,9 @@ public partial class WorkbenchFrame : UserControl
     {
         ContentPresenter.Content = content;
     }
+
+    private void RemoveButton_Click(object sender, RoutedEventArgs e)
+        => RemoveRequested?.Invoke(this, EventArgs.Empty);
 }
 
 public sealed class FrameDragDeltaEventArgs(string frameId, double horizontalChange, double verticalChange) : EventArgs

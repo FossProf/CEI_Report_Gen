@@ -61,8 +61,11 @@ internal static class LayoutEditSessionChecks
             new[] { new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, -1, 6, 1), original[1], original[2] })).IsValid, "negative coordinates are rejected by the production validator");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
             new[] { original[0], original[1], new FramePlacement(OverviewWorkspaceDefinition.QuickActionsFrameId, 0, 0, 12, 1) })).IsValid, "overlap is rejected by the production validator");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
-            new[] { original[0], original[1] })).IsValid, "required frame membership is rejected by the production validator");
+        Assert(WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames,
+            new[] { original[0], original[1] })).IsValid, "optional frame omission is accepted by the production validator");
+        var requiredWorkspace = new WorkspaceDefinition(workspace.WorkspaceId, workspace.Frames.Select((frame, index) => index == 0 ? frame with { IsRequired = true } : frame).ToArray(),
+            new[] { original[1], original[2] });
+        Assert(!WorkbenchLayoutValidator.Validate(requiredWorkspace).IsValid, "required frame omission is rejected by the production validator");
 
         var transaction = new LayoutEditSession(workspace);
         transaction.Begin();
@@ -82,5 +85,21 @@ internal static class LayoutEditSessionChecks
         Assert(transaction.CandidatePlacements is not FramePlacement[] && transaction.AppliedPlacements is not FramePlacement[], "exposed placement collections are not mutable arrays");
         transaction.Cancel();
         Assert(transaction.AppliedPlacements.SequenceEqual(before), "Cancel restores dimensions after nondefault resize");
+
+        var registry = OverviewWorkspaceDefinition.Registry;
+        Assert(registry.Definitions.Select(item => item.FrameId).Distinct(StringComparer.Ordinal).Count() == 3, "Overview widget registry identities are unique");
+        Assert(registry.CompatibleWith(OverviewWorkspaceDefinition.WorkspaceId).Count == 3, "Overview registry compatibility is explicit");
+        var membership = new LayoutEditSession(workspace);
+        membership.Begin();
+        Assert(membership.TryRemove(OverviewWorkspaceDefinition.RecentReportsFrameId, out var withoutReports), "optional frame removal creates a valid candidate");
+        Assert(withoutReports.All(item => item.FrameId != OverviewWorkspaceDefinition.RecentReportsFrameId) && membership.CandidatePlacements.Count == 3, "removed frame leaves the candidate active membership");
+        Assert(membership.TryApplyCandidate(withoutReports, _ => true), "frame removal commits only after host acceptance");
+        Assert(membership.StoredFrameIds.Contains(OverviewWorkspaceDefinition.RecentReportsFrameId), "removed frame becomes available in the toolbox state");
+        Assert(membership.TryRecall(OverviewWorkspaceDefinition.RecentReportsFrameId, out var recalled), "stored frame can be recalled transactionally");
+        Assert(membership.TryApplyCandidate(recalled, _ => true) && membership.CandidatePlacements.Count == 3, "recalled frame returns to active membership without duplication");
+        membership.Reset();
+        Assert(membership.CandidatePlacements.Count == 3 && membership.StoredFrameIds.Count == 0, "Reset restores all default members and clears toolbox state");
+        membership.Cancel();
+        Assert(membership.AppliedPlacements.Count == 3, "Cancel restores the pre-edit membership snapshot");
     }
 }

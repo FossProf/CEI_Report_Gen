@@ -17,7 +17,9 @@ internal static class WorkbenchLayoutChecks
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames.Concat(new[] { production.Frames[0] }).ToArray(), production.Placements)).IsValid, "duplicate frame definitions are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { production.Placements[0], production.Placements[0], production.Placements[2] })).IsValid, "duplicate placements are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement("overview.unknown", 0, 0, 1, 1) })).IsValid, "unknown frame identifiers are rejected");
-        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, production.Placements.Take(2).ToArray())).IsValid, "missing required frame placements are rejected");
+        Assert(WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, production.Placements.Take(2).ToArray())).IsValid, "optional frame omission is accepted");
+        var requiredDefinitions = production.Frames.Select((frame, index) => index == 0 ? frame with { IsRequired = true } : frame).ToArray();
+        Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, requiredDefinitions, production.Placements.Skip(1).ToArray())).IsValid, "missing required frame placements are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], -1, 0, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "negative columns are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 0, -1, 6, 1), production.Placements[1], production.Placements[2] })).IsValid, "negative rows are rejected");
         Assert(!WorkbenchLayoutValidator.Validate(new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[] { new FramePlacement(frameIds[0], 0, 0, 0, 1), production.Placements[1], production.Placements[2] })).IsValid, "zero spans are rejected");
@@ -88,6 +90,10 @@ internal static class WorkbenchLayoutChecks
                 Assert(host.ApplyLayout(reduced, reducedContents), "frame removal succeeds");
                 Assert(!host.FrameInstances.ContainsKey(OverviewWorkspaceDefinition.QuickActionsFrameId), "removed frame leaves the active host membership");
                 Assert(host.ApplyLayout(production, contents), "removed content can be re-registered");
+                Assert(ReferenceEquals(firstFrames[OverviewWorkspaceDefinition.QuickActionsFrameId], host.FrameInstances[OverviewWorkspaceDefinition.QuickActionsFrameId]), "recalled frame preserves its visual identity");
+                var empty = new WorkspaceDefinition(production.WorkspaceId, production.Frames, Array.Empty<FramePlacement>());
+                Assert(host.ApplyLayout(empty, contents) && host.FrameInstances.Count == 0, "empty optional workspace removes all visual frames");
+                Assert(host.ApplyLayout(production, contents) && host.FrameInstances.Count == 3, "empty workspace can recover all registered frames");
 
                 var externalParent = new StackPanel();
                 var externallyParented = new Border();

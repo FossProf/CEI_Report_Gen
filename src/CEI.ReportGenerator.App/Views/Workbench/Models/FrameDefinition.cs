@@ -5,4 +5,5 @@ public sealed record FrameDefinition(
     string DisplayTitle,
     int MinimumColumnSpan,
     int MinimumRowSpan,
-    FramePlacement DefaultPlacement);
+    FramePlacement DefaultPlacement,
+    bool IsRequired = true);

@@ -120,7 +120,8 @@ public static class WorkbenchLayoutValidator
             }
         }
 
-        if (placementIds.Count != definitions.Count) errors.Add("Every required frame must have exactly one placement.");
+        foreach (var required in definitions.Values.Where(frame => frame.IsRequired))
+            if (!placementIds.Contains(required.FrameId)) errors.Add($"Required frame '{required.FrameId}' is missing.");
         if (occupiedCells > MaximumOccupiedCells) errors.Add($"Layout occupies more than the maximum supported {MaximumOccupiedCells} cells.");
 
         foreach (var left in validPlacements)

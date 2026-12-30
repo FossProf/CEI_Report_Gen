@@ -1,6 +1,7 @@
 <UserControl x:Class="CEI.ReportGenerator.App.Views.Workbench.WorkbenchHost"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             AllowDrop="True">
     <UserControl.Resources>
         <SolidColorBrush x:Key="EditGridGuideBrush" Color="#775B8CC8"/>
         <SolidColorBrush x:Key="EditValidGuideBrush" Color="#23864C"/>
