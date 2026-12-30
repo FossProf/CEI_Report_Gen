@@ -63,7 +63,7 @@ The tests inspect generated OpenXML and package data. Microsoft Word visual pagi
 
 ## UAT package
 
-The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `70E632E14C1B0BD7465981236149B7F82C5FE94928661BEA8EEA29B3C763A20B`; file length is 73,358,337 bytes; build timestamp is `2026-12-30T21:29:45.5541418Z`. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
+The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `C47E0AD33657DAD4038E60FD91E766BD1310C64058DB7F9E0A2377C5B34CCC03`; file length is 73,358,363 bytes; build timestamp is `2026-12-30T21:48:09.8451110Z`. This publish includes the `[STAThread]` startup correction for WPF. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 

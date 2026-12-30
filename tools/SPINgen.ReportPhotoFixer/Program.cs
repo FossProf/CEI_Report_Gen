@@ -16,6 +16,7 @@ namespace SPINgen.ReportPhotoFixer;
 
 public static class Program
 {
+    [STAThread]
     public static int Main(string[] args)
     {
         if (args.Length == 0)
