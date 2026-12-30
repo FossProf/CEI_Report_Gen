@@ -42,6 +42,7 @@ public partial class WorkbenchHost : UserControl
     public event EventHandler<FrameDragLifecycleEventArgs>? FrameRemoveRequested;
     public event EventHandler<WidgetDropEventArgs>? WidgetDragOver;
     public event EventHandler<WidgetDropEventArgs>? WidgetDropRequested;
+    public const string WidgetDragFormat = "SPINgen.WidgetFrame";
 
     public WorkbenchHost()
     {
@@ -50,21 +51,23 @@ public partial class WorkbenchHost : UserControl
         LayoutGrid.LayoutUpdated += (_, _) => { if (IsLayoutEditMode) RecalculateGuides(); };
         DragOver += (_, args) =>
         {
-            if (IsLayoutEditMode && args.Data.GetDataPresent(DataFormats.StringFormat))
+            if (IsLayoutEditMode && args.Data.GetDataPresent(WidgetDragFormat) && args.Data.GetData(WidgetDragFormat) is string frameId && !string.IsNullOrWhiteSpace(frameId))
             {
-                args.Effects = DragDropEffects.Copy;
-                WidgetDragOver?.Invoke(this, new WidgetDropEventArgs((string)args.Data.GetData(DataFormats.StringFormat), args.GetPosition(this)));
+                var drop = new WidgetDropEventArgs(frameId, args.GetPosition(this));
+                WidgetDragOver?.Invoke(this, drop);
+                args.Effects = drop.IsValid ? DragDropEffects.Copy : DragDropEffects.None;
                 args.Handled = true;
             }
         };
         Drop += (_, args) =>
         {
-            if (IsLayoutEditMode && args.Data.GetDataPresent(DataFormats.StringFormat))
+            if (IsLayoutEditMode && args.Data.GetDataPresent(WidgetDragFormat) && args.Data.GetData(WidgetDragFormat) is string frameId && !string.IsNullOrWhiteSpace(frameId))
             {
-                WidgetDropRequested?.Invoke(this, new WidgetDropEventArgs((string)args.Data.GetData(DataFormats.StringFormat), args.GetPosition(this)));
+                WidgetDropRequested?.Invoke(this, new WidgetDropEventArgs(frameId, args.GetPosition(this)));
                 args.Handled = true;
             }
         };
+        DragLeave += (_, _) => ClearPlacementPreview();
     }
 
     public string LastDiagnostic { get; private set; } = string.Empty;
@@ -165,6 +168,7 @@ public partial class WorkbenchHost : UserControl
             }
         }
 
+        var oldRetiredFrames = new Dictionary<string, WorkbenchFrame>(_retiredFrames, StringComparer.Ordinal);
         var candidateFrames = new Dictionary<string, WorkbenchFrame>(StringComparer.Ordinal);
         try
         {
@@ -245,13 +249,15 @@ public partial class WorkbenchHost : UserControl
 
                 if (membershipChanged)
                 {
-                    LayoutGrid.Children.Clear();
-                    foreach (var placement in resolution.Placements)
-                        LayoutGrid.Children.Add(candidateFrames[placement.FrameId]);
+                    foreach (var child in LayoutGrid.Children.Cast<UIElement>().Where(child => !candidateFrames.Values.Contains(child)).ToArray())
+                        LayoutGrid.Children.Remove(child);
+                    foreach (var frame in candidateFrames.Values.Where(frame => !LayoutGrid.Children.Contains(frame)))
+                        LayoutGrid.Children.Add(frame);
                 }
 
                 _frames = candidateFrames;
-                foreach (var frame in candidateFrames.Values) frame.SetEditVisuals(IsLayoutEditMode);
+                foreach (var placement in resolution.Placements)
+                    candidateFrames[placement.FrameId].SetEditVisuals(IsLayoutEditMode, definitions[placement.FrameId].IsRequired is false);
                 if (IsLayoutEditMode && _selectedFrameId is not null && candidateFrames.TryGetValue(_selectedFrameId, out var selected)) selected.SetSelected(true);
                 _workspace = workspace;
                 _contentByFrameId = contentByFrameId;
@@ -266,13 +272,15 @@ public partial class WorkbenchHost : UserControl
                 foreach (var frame in candidateFrames.Values.Where(frame => !oldFrames.Values.Contains(frame)))
                     frame.UpdateContent(null);
 
-                LayoutGrid.Children.Clear();
+                foreach (var child in LayoutGrid.Children.Cast<UIElement>().ToArray()) LayoutGrid.Children.Remove(child);
                 LayoutGrid.ColumnDefinitions.Clear();
                 LayoutGrid.RowDefinitions.Clear();
                 foreach (var column in oldColumns) LayoutGrid.ColumnDefinitions.Add(column);
                 foreach (var row in oldRows) LayoutGrid.RowDefinitions.Add(row);
                 foreach (var child in oldChildren) LayoutGrid.Children.Add(child);
                 _frames = oldFrames;
+                _retiredFrames.Clear();
+                foreach (var pair in oldRetiredFrames) _retiredFrames[pair.Key] = pair.Value;
                 LastDiagnostic = $"Layout application failed and was rolled back: {exception.Message}";
                 return false;
             }
@@ -341,7 +349,11 @@ public partial class WorkbenchHost : UserControl
     {
         if (enabled == IsLayoutEditMode) return;
         IsLayoutEditMode = enabled;
-        foreach (var frame in _frames.Values) frame.SetEditVisuals(enabled);
+        foreach (var frame in _frames.Values)
+        {
+            var definition = _workspace?.Frames.FirstOrDefault(item => item.FrameId == frame.FrameId);
+            frame.SetEditVisuals(enabled, definition is null || !definition.IsRequired);
+        }
         GuideCanvas.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         if (enabled) DrawEditGrid(); else ClearPlacementPreview();
         if (_workspace is null) return;
@@ -565,4 +577,5 @@ public sealed class WidgetDropEventArgs(string frameId, Point pointer) : EventAr
 {
     public string FrameId { get; } = frameId;
     public Point Pointer { get; } = pointer;
+    public bool IsValid { get; set; }
 }

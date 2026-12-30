@@ -177,12 +177,32 @@ public sealed class LayoutEditSession
         { LastDiagnostic = $"Frame '{frameId}' is already active."; return false; }
         var definition = _workspace.Frames.FirstOrDefault(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal));
         if (definition is null) { LastDiagnostic = $"Unknown frame identity '{frameId}'."; return false; }
-        var placement = _candidateStoredPlacements.TryGetValue(frameId, out var stored) ? stored : definition.DefaultPlacement;
-        var proposed = CandidatePlacements.Concat(new[] { placement }).ToArray();
-        var result = Validate(proposed);
-        if (!result.IsValid) { LastDiagnostic = string.Join(" ", result.Errors); return false; }
-        layout = Array.AsReadOnly(proposed);
-        LastDiagnostic = string.Empty;
+        var preferred = _candidateStoredPlacements.TryGetValue(frameId, out var stored) ? stored : definition.DefaultPlacement;
+        var candidates = new[] { preferred }.Concat(
+            Enumerable.Range(0, WorkbenchLayoutValidator.MaximumRowCount)
+                .SelectMany(row => Enumerable.Range(0, _workspace.ColumnCount).Select(column => preferred with { Column = column, Row = row })));
+        foreach (var placement in candidates)
+        {
+            var proposed = CandidatePlacements.Concat(new[] { placement }).ToArray();
+            var result = Validate(proposed);
+            if (result.IsValid)
+            {
+                layout = Array.AsReadOnly(proposed);
+                LastDiagnostic = string.Empty;
+                return true;
+            }
+        }
+        LastDiagnostic = $"No valid placement is available for frame '{frameId}'.";
+        return false;
+    }
+
+    public bool TryGetRecallPlacement(string frameId, out FramePlacement placement)
+    {
+        if (!_workspace.Frames.Any(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal)))
+        { placement = default!; LastDiagnostic = $"Unknown frame identity '{frameId}'."; return false; }
+        placement = _candidateStoredPlacements.TryGetValue(frameId, out var stored)
+            ? stored
+            : _workspace.Frames.Single(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal)).DefaultPlacement;
         return true;
     }
 

@@ -6,7 +6,7 @@ public sealed class WorkbenchWidgetRegistry
 
     public WorkbenchWidgetRegistry(IReadOnlyList<FrameDefinition> definitions)
     {
-        _definitions = definitions ?? throw new ArgumentNullException(nameof(definitions));
+        _definitions = Array.AsReadOnly((definitions ?? throw new ArgumentNullException(nameof(definitions))).ToArray());
         if (_definitions.Count != _definitions.Select(item => item.FrameId).Distinct(StringComparer.Ordinal).Count())
             throw new ArgumentException("Widget identifiers must be unique.", nameof(definitions));
     }
@@ -21,4 +21,10 @@ public sealed class WorkbenchWidgetRegistry
     public FrameDefinition Get(string frameId)
         => _definitions.FirstOrDefault(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal))
             ?? throw new KeyNotFoundException($"Unknown widget identity '{frameId}'.");
+
+    public bool TryGet(string frameId, out FrameDefinition definition)
+    {
+        definition = _definitions.FirstOrDefault(item => string.Equals(item.FrameId, frameId, StringComparison.Ordinal))!;
+        return definition is not null;
+    }
 }

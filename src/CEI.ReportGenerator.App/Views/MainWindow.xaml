@@ -48,8 +48,8 @@
                                 </StackPanel>
                             </Border>
                             <Grid Grid.Row="1" Margin="0,12,0,0">
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="220"/></Grid.ColumnDefinitions>
-                                <workbench:WorkbenchHost x:Name="OverviewWorkbench" Grid.Column="0" Margin="0,0,12,0"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition x:Name="OverviewWorkbenchColumn" Width="*"/><ColumnDefinition x:Name="WidgetToolboxColumn" Width="0"/></Grid.ColumnDefinitions>
+                                <workbench:WorkbenchHost x:Name="OverviewWorkbench" Grid.Column="0" Margin="0"/>
                                 <Border x:Name="WidgetToolboxPanel" Grid.Column="1" Visibility="Collapsed" Padding="10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource SurfaceBrush}">
                                     <StackPanel>
                                         <TextBlock Text="Widget toolbox" Style="{StaticResource SectionTitleText}"/>

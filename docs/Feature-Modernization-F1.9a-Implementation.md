@@ -29,3 +29,11 @@ Isolated Release UAT executable (built 2026-12-29 21:04:10 -05:00, Release, sour
 ## Limitations and rollback
 
 Drag/drop UAT remains product-owner visual verification; automated STA checks do not replace it. The toolbox has no search, categories, floating window, persistence or plugin mechanism. Roll back by reverting the F1.9a commit on `feature/application-modernization`; do not merge protected branches or begin F1.10.
+
+## Corrective pass
+
+Starting HEAD `b8116b97214a73d6fba8960ffa729b96157bfc6d`. The toolbox grid column is now zero-width and the workbench has no reserved right margin in locked mode; edit mode enables the column and margin. Recall previews use retained session dimensions and the same validated proposal used by final Add/drop application. Add searches deterministic row/column candidates when a retained location is occupied.
+
+Widget drag data uses the dedicated `SPINgen.WidgetFrame` format, rejects malformed/unknown data, reports native Copy/None effects from actual validity, clears previews on drag leave/drop rejection, and starts only after the system drag threshold. Store controls are suppressed for required frames. Host membership changes remove/add only affected children, preserve unrelated frame instances and lifecycle state, and snapshot retired ownership for rollback. Registry definitions are immutable read-only copies.
+
+Focused regression additions cover optional/required membership, fallback recall, failed recall preservation, unknown widget identity, empty workspace recovery, recalled frame identity, incremental membership and required-frame Store suppression. Release smoke verification passes **2,913 assertions**. Release solution build passes with zero warnings/errors. Debug remains blocked by SPINgen PID 14048 locking the Debug Core DLL. Dependency audit, utility compilation, lock-file and 476-artifact verification pass as recorded for this corrective pass.

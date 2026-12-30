@@ -33,6 +33,7 @@ public partial class WorkbenchFrame : UserControl
 
     public string FrameId { get; }
     public string VisibleTitle => TitleText.Text;
+    public bool IsStoreControlVisible => RemoveButton.Visibility == Visibility.Visible;
 
     public UIElement? ContentInstance => ContentPresenter.Content as UIElement;
 
@@ -46,10 +47,10 @@ public partial class WorkbenchFrame : UserControl
     public event EventHandler? ResizeCancelled;
     public event EventHandler? RemoveRequested;
 
-    public void SetEditVisuals(bool editing)
+    public void SetEditVisuals(bool editing, bool canStore = true)
     {
         DragGrip.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
-        RemoveButton.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        RemoveButton.Visibility = editing && canStore ? Visibility.Visible : Visibility.Collapsed;
         HeaderThumb.IsHitTestVisible = editing;
         ResizeThumb.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         FrameBorder.BorderBrush = editing ? (Brush)FindResource("EditFrameBorderBrush") : _normalBorderBrush;

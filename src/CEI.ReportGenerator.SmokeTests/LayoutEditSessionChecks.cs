@@ -101,5 +101,15 @@ internal static class LayoutEditSessionChecks
         Assert(membership.CandidatePlacements.Count == 3 && membership.StoredFrameIds.Count == 0, "Reset restores all default members and clears toolbox state");
         membership.Cancel();
         Assert(membership.AppliedPlacements.Count == 3, "Cancel restores the pre-edit membership snapshot");
+
+        Assert(!registry.TryGet("malformed.widget", out _), "unknown widget identity is rejected without a registry exception");
+        var fallback = new LayoutEditSession(workspace);
+        fallback.Begin();
+        Assert(fallback.TryRemove(OverviewWorkspaceDefinition.RecentReportsFrameId, out var noReports), "fallback fixture stores Recent Reports");
+        Assert(fallback.TryApplyCandidate(noReports, _ => true), "fallback fixture applies the stored membership");
+        Assert(fallback.TryMove(OverviewWorkspaceDefinition.RecentProjectsFrameId, 6, 0), "fallback fixture occupies the stored report location");
+        Assert(fallback.TryRecall(OverviewWorkspaceDefinition.RecentReportsFrameId, out var fallbackLayout), "Add searches for a deterministic vacant placement when the stored location is occupied");
+        Assert(fallbackLayout.Single(item => item.FrameId == OverviewWorkspaceDefinition.RecentReportsFrameId).Column != 6, "deterministic Add does not collide with an active frame");
+        Assert(!fallback.TryApplyCandidate(fallbackLayout, _ => false) && fallback.CandidatePlacements.Count == 2 && fallback.StoredFrameIds.Contains(OverviewWorkspaceDefinition.RecentReportsFrameId), "failed recall host application preserves membership and toolbox state");
     }
 }

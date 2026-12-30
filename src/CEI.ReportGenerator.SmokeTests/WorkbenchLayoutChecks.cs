@@ -91,6 +91,13 @@ internal static class WorkbenchLayoutChecks
                 Assert(!host.FrameInstances.ContainsKey(OverviewWorkspaceDefinition.QuickActionsFrameId), "removed frame leaves the active host membership");
                 Assert(host.ApplyLayout(production, contents), "removed content can be re-registered");
                 Assert(ReferenceEquals(firstFrames[OverviewWorkspaceDefinition.QuickActionsFrameId], host.FrameInstances[OverviewWorkspaceDefinition.QuickActionsFrameId]), "recalled frame preserves its visual identity");
+                Assert(firstFrames[OverviewWorkspaceDefinition.QuickActionsFrameId].IsStoreControlVisible == false, "locked frame does not expose an actionable Store control");
+                var requiredWorkspace = new WorkspaceDefinition(production.WorkspaceId, production.Frames.Select(frame => frame.FrameId == OverviewWorkspaceDefinition.QuickActionsFrameId ? frame with { IsRequired = true } : frame).ToArray(), production.Placements);
+                Assert(host.ApplyLayout(requiredWorkspace, contents), "required-frame host fixture applies");
+                host.SetLayoutEditSurface(true);
+                Assert(!host.FrameInstances[OverviewWorkspaceDefinition.QuickActionsFrameId].IsStoreControlVisible, "required frame policy does not expose an actionable Store control");
+                host.SetLayoutEditSurface(false);
+                Assert(host.ApplyLayout(production, contents), "optional-frame host fixture is restored");
                 var empty = new WorkspaceDefinition(production.WorkspaceId, production.Frames, Array.Empty<FramePlacement>());
                 Assert(host.ApplyLayout(empty, contents) && host.FrameInstances.Count == 0, "empty optional workspace removes all visual frames");
                 Assert(host.ApplyLayout(production, contents) && host.FrameInstances.Count == 3, "empty workspace can recover all registered frames");

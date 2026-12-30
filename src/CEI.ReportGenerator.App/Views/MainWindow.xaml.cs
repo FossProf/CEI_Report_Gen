@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private FramePlacement? _resizeStart;
     private bool _resizeActive;
     private IReadOnlyList<FramePlacement>? _resizeStartCandidate;
+    private readonly Dictionary<Button, Point> _toolboxDragStarts = new();
 
     public MainWindow()
     {
@@ -200,21 +201,24 @@ public partial class MainWindow : Window
             if (string.Equals(_keyboardLayoutFrameId, e.FrameId, StringComparison.Ordinal))
                 _keyboardLayoutFrameId = _overviewLayoutEditSession.CandidatePlacements.FirstOrDefault()?.FrameId ?? string.Empty;
             RefreshEditControls();
-            WorkspaceStatus.Text = $"Layout edit: stored {_overviewWidgetRegistry.Get(e.FrameId).DisplayTitle} in the toolbox.";
+            WorkspaceStatus.Text = _overviewWidgetRegistry.TryGet(e.FrameId, out var storedDefinition)
+                ? $"Layout edit: stored {storedDefinition.DisplayTitle} in the toolbox."
+                : "Layout edit: widget stored in the toolbox.";
         }
         else WorkspaceStatus.Text = $"Store rejected: {_overviewLayoutEditSession.LastDiagnostic} {OverviewWorkbench.LastDiagnostic}";
     }
 
     private void OverviewWorkbench_WidgetDragOver(object? sender, WidgetDropEventArgs e)
     {
-        if (!_overviewLayoutEditSession.IsEditing || !OverviewWorkbench.TryMapHostPoint(e.Pointer, out var column, out var row))
+        if (!_overviewLayoutEditSession.IsEditing || !_overviewWidgetRegistry.TryGet(e.FrameId, out var definition) || !OverviewWorkbench.TryMapHostPoint(e.Pointer, out var column, out var row) || !_overviewLayoutEditSession.TryGetRecallPlacement(e.FrameId, out var retained))
         {
             OverviewWorkbench.ClearPlacementPreview();
+            e.IsValid = false;
             return;
         }
-        var definition = _overviewWidgetRegistry.Get(e.FrameId);
-        var candidate = (OverviewWorkspaceDefinition.Registry.Get(e.FrameId).DefaultPlacement) with { Column = column, Row = row };
-        var valid = _overviewLayoutEditSession.TryRecallAt(e.FrameId, column, row, out _);
+        var valid = _overviewLayoutEditSession.TryRecallAt(e.FrameId, column, row, out var proposedLayout);
+        var candidate = valid ? proposedLayout.Single(item => item.FrameId == e.FrameId) : retained with { Column = column, Row = row };
+        e.IsValid = valid;
         OverviewWorkbench.ShowPlacementPreview(candidate, valid, _overviewLayoutEditSession.LastDiagnostic);
         WorkspaceStatus.Text = valid ? $"Restore preview: {definition.DisplayTitle}. Release to add." : $"Restore rejected: {_overviewLayoutEditSession.LastDiagnostic}";
     }
@@ -228,7 +232,9 @@ public partial class MainWindow : Window
             return;
         }
         if (_overviewLayoutEditSession.TryRecallAt(e.FrameId, column, row, out var layout) && ApplyCandidate(layout))
-            WorkspaceStatus.Text = $"Layout edit: restored {_overviewWidgetRegistry.Get(e.FrameId).DisplayTitle}.";
+            WorkspaceStatus.Text = _overviewWidgetRegistry.TryGet(e.FrameId, out var definition)
+                ? $"Layout edit: restored {definition.DisplayTitle}."
+                : "Layout edit: widget restored.";
         else WorkspaceStatus.Text = $"Restore rejected: {_overviewLayoutEditSession.LastDiagnostic}";
         OverviewWorkbench.ClearPlacementPreview();
         RefreshEditControls();
@@ -355,6 +361,8 @@ public partial class MainWindow : Window
         LayoutEditPanel.Visibility = Visibility.Visible;
         EditLayoutButton.Visibility = Visibility.Collapsed;
         WidgetToolboxPanel.Visibility = Visibility.Visible;
+        WidgetToolboxColumn.Width = new GridLength(220);
+        OverviewWorkbench.Margin = new Thickness(0, 0, 12, 0);
         RefreshEditControls();
         WorkspaceStatus.Text = "Layout edit: focus the frame selector; Ctrl+Arrow moves, Ctrl+Shift+Arrow resizes. Apply, Cancel or Reset.";
     }
@@ -415,15 +423,21 @@ public partial class MainWindow : Window
         {
             var button = new Button { Content = $"Add {definition.DisplayTitle}", Tag = definition.FrameId, Margin = new Thickness(0, 3, 0, 3), Padding = new Thickness(6, 4, 6, 4), ToolTip = $"Restore {definition.DisplayTitle} to the workbench" };
             button.Click += (_, _) => RestoreWidget(definition.FrameId);
+            button.PreviewMouseLeftButtonDown += (_, args) => _toolboxDragStarts[button] = args.GetPosition(button);
+            button.PreviewMouseLeftButtonUp += (_, _) => _toolboxDragStarts.Remove(button);
             button.MouseMove += (_, args) =>
             {
-                if (args.LeftButton == MouseButtonState.Pressed)
-                    DragDrop.DoDragDrop(button, definition.FrameId, DragDropEffects.Copy);
+                if (args.LeftButton != MouseButtonState.Pressed || !_toolboxDragStarts.TryGetValue(button, out var start)) return;
+                var current = args.GetPosition(button);
+                if (Math.Abs(current.X - start.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(current.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+                _toolboxDragStarts.Remove(button);
+                var data = new DataObject(WorkbenchHost.WidgetDragFormat, definition.FrameId);
+                DragDrop.DoDragDrop(button, data, DragDropEffects.Copy);
             };
             WidgetToolboxItems.Children.Add(button);
         }
         if (WidgetToolboxItems.Children.Count == 0)
-            WidgetToolboxItems.Children.Add(new TextBlock { Text = "All registered widgets are active.", Style = (Style)FindResource("SecondaryText"), TextWrapping = TextWrapping.Wrap });
+            WidgetToolboxItems.Children.Add(new TextBlock { Text = "All registered widgets are active. Store a widget from its header to make it available here.", Style = (Style)FindResource("SecondaryText"), TextWrapping = TextWrapping.Wrap });
     }
 
     private void RestoreWidget(string frameId)
@@ -432,7 +446,9 @@ public partial class MainWindow : Window
         {
             _keyboardLayoutFrameId = frameId;
             RefreshEditControls();
-            WorkspaceStatus.Text = $"Layout edit: restored {_overviewWidgetRegistry.Get(frameId).DisplayTitle}.";
+            WorkspaceStatus.Text = _overviewWidgetRegistry.TryGet(frameId, out var definition)
+                ? $"Layout edit: restored {definition.DisplayTitle}."
+                : "Layout edit: widget restored.";
         }
         else WorkspaceStatus.Text = $"Restore rejected: {_overviewLayoutEditSession.LastDiagnostic}";
     }
@@ -449,6 +465,8 @@ public partial class MainWindow : Window
         OverviewWorkbench.ClearPlacementPreview();
         OverviewWorkbench.SetLayoutEditSurface(false);
         WidgetToolboxPanel.Visibility = Visibility.Collapsed;
+        WidgetToolboxColumn.Width = new GridLength(0);
+        OverviewWorkbench.Margin = new Thickness(0);
         WorkspaceStatus.Text = status;
     }
 
