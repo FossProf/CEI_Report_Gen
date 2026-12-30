@@ -6,7 +6,7 @@
 - Maintenance branch: `fix/legacy-report-photo-layout`
 - Protected baseline: `040fc14a55dbd32dd7c3168ae2c4da5ed85c0801`
 - Modernization branches were not changed.
-- Implementation commit: `3e2817b` (delivery commit; branch tip before publication).
+- Implementation commit: `96544c0` (implementation and first delivery commit; this report correction follows it).
 
 LM1.1 changes the legacy report generator's photograph section only. The previous implementation expanded a placeholder table and placed each photograph and caption in table cells. The implementation now removes that photo table and inserts ordinary centered body paragraphs: one inline-image paragraph followed immediately by its caption paragraph for each photograph.
 
