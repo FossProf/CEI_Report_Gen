@@ -1298,14 +1298,14 @@ try
         Assert(!WeatherOptions.IsValid(w), $"weather value '{w}' is rejected");
     }
 
-    Console.WriteLine("\n== 0-4 photo generation ==");
+    Console.WriteLine("\n== 0-5 photo generation and paragraph pagination ==");
     var baselineErrors = ValidateDocument(templatePath);
     Console.WriteLine($"  Original template validation errors (pre-existing): {baselineErrors.Count}");
 
     InspectionReport? finalizeReport = null;
     GenerationResult? finalizeResult = null;
 
-    for (var photoCount = 0; photoCount <= 4; photoCount++)
+    for (var photoCount = 0; photoCount <= 5; photoCount++)
     {
         var report = MakeReport(project, photoCount + 1, photoCount, "Sunny", photoFiles);
         var result = ReportGenerator.GenerateDraft(project, report);
@@ -1421,7 +1421,7 @@ try
 
     Console.WriteLine("\n== Invalid weather rejected (failure safety) ==");
     var beforeFailure = project.NextReportNumber;
-    var invalidWeatherReport = MakeReport(project, 6, 1, "Snowing", photoFiles);
+    var invalidWeatherReport = MakeReport(project, 16, 1, "Snowing", photoFiles);
     ExpectGenerationFailure(project, invalidWeatherReport, GenerationStage.ValidateReport,
         e => e.Contains("approved options", StringComparison.OrdinalIgnoreCase));
     Assert(project.NextReportNumber == beforeFailure, "failed generation does not increment report number");
@@ -2829,7 +2829,7 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, List<string
         "each signature content control contains exactly one signature drawing");
 
     AssertPhotoSizing(mainPart, body, photoCount);
-    AssertPhotoTablesBorderless(body, photoCount);
+    AssertPhotoParagraphStructure(body, photoCount);
 
     AssertLogosUnchanged(templatePath, docxPath);
 
@@ -2854,11 +2854,12 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, List<string
 
 static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCount)
 {
-    const long PhotoHeightEmu = 3474720; // 3.8 inches (two photos + captions per page)
     var photos = body.Descendants<DW.Inline>()
-        .Where(i => i.Extent is not null && i.Extent.Cy?.Value == PhotoHeightEmu)
+        .Where(IsPhotoInline)
         .ToList();
-    Assert(photos.Count == photoCount, $"expected {photoCount} photo drawing(s) at 3.8-inch height, found {photos.Count}");
+    Assert(photos.Count == photoCount, $"expected {photoCount} photo drawing(s), found {photos.Count}");
+    Assert(photos.All(photo => photo.Ancestors<Table>().Count() == 0), "photo drawings are not nested in tables");
+    Assert(photos.All(photo => photo.Extent?.Cx?.Value > 0 && photo.Extent.Cy?.Value > 0), "photo drawings have positive dimensions");
 
     foreach (var photo in photos)
     {
@@ -2874,9 +2875,11 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
             }
 
             var (naturalWidth, naturalHeight) = ImageInfo.GetPixelSize(temp);
-            var expectedCx = (long)(PhotoHeightEmu * (double)naturalWidth / naturalHeight);
-            Assert(Math.Abs(expectedCx - photo.Extent!.Cx!.Value) <= 1,
-                $"photo width {photo.Extent.Cx} EMU is aspect-locked to 3.8-inch height (expected ~{expectedCx})");
+            var actualRatio = photo.Extent!.Cx!.Value / (double)photo.Extent.Cy!.Value;
+            var naturalRatio = naturalWidth / (double)naturalHeight;
+            Assert(Math.Abs(actualRatio - naturalRatio) < 0.01,
+                $"photo dimensions preserve aspect ratio ({actualRatio:0.000} vs {naturalRatio:0.000})");
+            Assert(photo.DocProperties?.Id?.Value >= 1000, "photo drawing has an application photo identity");
         }
         finally
         {
@@ -2885,46 +2888,39 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
     }
 }
 
-static void AssertPhotoTablesBorderless(Body body, int photoCount)
+static void AssertPhotoParagraphStructure(Body body, int photoCount)
 {
-    const long PhotoHeightEmu = 3474720;
-    var photoTables = body.Descendants<DW.Inline>()
-        .Where(i => i.Extent is not null && i.Extent.Cy?.Value == PhotoHeightEmu)
-        .Select(i => i.Ancestors<Table>().FirstOrDefault())
-        .Where(t => t is not null)
-        .Distinct()
-        .ToList();
-
     if (photoCount == 0)
     {
-        Assert(photoTables.Count == 0, "zero-photo report has no photo tables");
+        Assert(!body.Descendants<DW.Inline>().Any(IsPhotoInline), "zero-photo report has no photo drawings");
         return;
     }
 
-    var expectedTables = (photoCount + 1) / 2;
-    Assert(photoTables.Count == expectedTables, $"expected {expectedTables} photo table page(s) for {photoCount} photo(s), found {photoTables.Count}");
+    var imageParagraphs = body.Descendants<Paragraph>()
+        .Where(p => p.Descendants<DW.Inline>().Any(IsPhotoInline))
+        .ToList();
+    var captions = body.Descendants<Paragraph>()
+        .Where(p => Regex.IsMatch(p.InnerText, @"^Photo \d+(?::|$)"))
+        .ToList();
+    Assert(imageParagraphs.Count == photoCount, $"expected {photoCount} photo paragraphs, found {imageParagraphs.Count}");
+    Assert(captions.Count == photoCount, $"expected {photoCount} photo captions, found {captions.Count}");
+    Assert(imageParagraphs.All(p => p.Ancestors<Table>().Count() == 0), "photo paragraphs are outside tables");
+    Assert(imageParagraphs.All(p => p.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value == JustificationValues.Center), "photo paragraphs are centered");
+    Assert(imageParagraphs.All(p => p.ParagraphProperties?.GetFirstChild<KeepNext>() is not null), "photo paragraphs keep their captions together");
+    Assert(captions.All(p => p.ParagraphProperties?.GetFirstChild<Justification>()?.Val?.Value == JustificationValues.Center), "photo captions are centered");
+    Assert(captions.All(p => p.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>()?.After?.Value == "0"), "photo captions have no trailing spacing");
+    Assert(imageParagraphs.Zip(captions).All(pair => pair.First.NextSibling<Paragraph>() == pair.Second), "each caption immediately follows its photo");
 
-    foreach (var table in photoTables)
+    for (var i = 0; i < imageParagraphs.Count; i++)
     {
-        foreach (var cell in table!.Descendants<TableCell>())
-        {
-            var borders = cell.TableCellProperties?.GetFirstChild<TableCellBorders>();
-            Assert(borders is null || BordersAreHidden(borders), "photo table cell borders are hidden in generated output");
-        }
+        var hasBreak = imageParagraphs[i].ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null;
+        Assert(hasBreak == (i > 0 && i % 2 == 0), $"photo {i + 1} pagination starts a new page after each pair");
     }
 }
 
-static bool BordersAreHidden(TableCellBorders borders)
-    => IsHiddenBorder(borders.TopBorder)
-       && IsHiddenBorder(borders.LeftBorder)
-       && IsHiddenBorder(borders.BottomBorder)
-       && IsHiddenBorder(borders.RightBorder);
-
-static bool IsHiddenBorder(BorderType? border)
-    => border is null
-       || border.Val?.Value is null
-       || border.Val.Value == BorderValues.Nil
-       || border.Val.Value == BorderValues.None;
+static bool IsPhotoInline(DW.Inline inline)
+    => inline.DocProperties?.Id?.Value >= 1000
+       && inline.Ancestors<SdtElement>().Count() == 0;
 
 static void AssertLogosUnchanged(string templatePath, string outputPath)
 {
