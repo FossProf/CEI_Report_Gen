@@ -12,7 +12,7 @@ LM1.2 adds a standalone, one-time conversion utility. It does not add an SPINgen
 
 ## Utility behavior
 
-`tools/SPINgen.ReportPhotoFixer/` is a .NET 8 console application using the existing OpenXML 3.0.2 dependency. It identifies legacy photograph tables by the combination of embedded body photographs and associated `Photo N` caption paragraphs. It does not classify a table from borders, filenames or image IDs alone. Tables with ambiguous associations are skipped as a whole.
+`tools/SPINgen.ReportPhotoFixer/` is a standalone .NET 8 WPF application using the existing OpenXML 3.0.2 dependency. Its conversion engine remains independent of the graphical shell. It identifies legacy photograph tables by the combination of embedded body photographs and associated `Photo N` caption paragraphs. It does not classify a table from borders, filenames or image IDs alone. Tables with ambiguous associations are skipped as a whole.
 
 Eligible reports are copied to a separate destination and converted in place only within that temporary copy. The utility:
 
@@ -38,6 +38,8 @@ SPINgen.ReportPhotoFixer.exe convert "C:\Reports\Example.docx" "C:\Corrected Rep
 
 Scan is non-destructive. Convert writes a CSV log named `conversion-log.csv` in the destination (using a timestamped name if one already exists). The log records paths, status, counts, validation status and safe reasons without report narrative or photograph data.
 
+Launching the executable without arguments opens the minimal graphical interface. It provides source and destination path fields, native Browse dialogs, an Include subdirectories checkbox, Scan and Run buttons, an indeterminate progress indicator and current-file status. Scan and conversion run asynchronously, disable conflicting controls, validate paths before starting, and prevent window closure while processing. Completion opens a modal results dialog with discovered, converted, already-compliant, skipped and failed counts plus View Log, Open Output Folder and Close actions. CLI arguments remain available for unattended use.
+
 ## Verification
 
 Commands run from the repository root:
@@ -51,8 +53,8 @@ src/CEI.ReportGenerator.SmokeTests/bin/Release/net8.0-windows/CEI.ReportGenerato
 
 Results:
 
-- Standalone utility and fixture runner build: PASS, 0 warnings and 0 errors.
-- Standalone synthetic conversion suite: PASS, 24 assertions.
+- Standalone WPF utility and fixture runner build: PASS, 0 warnings and 0 errors.
+- Standalone synthetic conversion and GUI contract suite: PASS, 25 assertions, including STA window construction and required control presence.
 - Fixtures covered recursive batches, five-photo and three-photo legacy reports, source byte preservation, unrelated tables, captions, already compliant reports, duplicate destinations, corrupt packages, digitally signed packages, ambiguous associations, zero-photo reports, non-SPINgen documents and isolated individual failures.
 - Existing SPINgen Release smoke suite: PASS, 874 assertions, ending with `ALL SMOKE TESTS PASSED`.
 - Conversion validation checks photo counts, caption order/text, embedded image hashes, positive bounded dimensions, aspect-ratio preservation, aspect locks, paragraph spacing, pagination, unrelated tables/text, header/logo hashes, signature hashes and new OpenXML validation errors.
@@ -61,11 +63,23 @@ The tests inspect generated OpenXML and package data. Microsoft Word visual pagi
 
 ## UAT package
 
-The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its SHA-256 is `1913F18CBD6AE924A6ED5B02F7F63B3FE4A136D2B8533126ECD31AB2B4303837`; file length is 36,897,836 bytes; build timestamp is `2026-12-30T21:18:24.2345898Z`. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
+The self-contained Windows x64 Release executable is published under `tmp/lm12-uat-review/SPINgen.ReportPhotoFixer.exe`. Its final hash and timestamp are recorded after the amended GUI build is published. That directory also contains synthetic input reports, converted comparison reports and sample CSV logs. The UAT package was tested directly in both `scan` and `convert` modes. The sample batch converted two reports and reported one intentionally corrupt document as failed while continuing with the remaining documents.
 
 Build configuration: Release, `win-x64`, self-contained, single-file executable.
 
-Source commit: `b0b9fd15aa018d012123e6517bbeaa9b8e522779`.
+Source commit: recorded in the amended delivery commit for this report.
+
+### Graphical UAT checklist
+
+1. Double-click `SPINgen.ReportPhotoFixer.exe`; confirm the window opens without a console dependency.
+2. Type or paste a source directory path and a separate destination path. Use both Browse buttons and confirm they open native folder selection dialogs.
+3. Toggle Include subdirectories and run Scan. Confirm the window remains responsive and the modal results dialog reports the expected counts.
+4. Use View Log from the results dialog, then run conversion and use Open Output Folder.
+5. Confirm source reports remain unchanged, converted reports appear only in the destination, and a corrupt or ambiguous report does not stop the batch.
+6. Attempt invalid or identical paths and confirm a meaningful warning appears before processing.
+7. Start a larger batch, confirm Scan/Run are disabled while processing, and close the window normally after the results dialog is dismissed.
+
+The GUI UAT is manual in addition to the automated STA construction and engine tests. Microsoft Word visual pagination remains a product-owner review step.
 
 Do not run the converter against production reports until technical review and product-owner UAT are complete.
 

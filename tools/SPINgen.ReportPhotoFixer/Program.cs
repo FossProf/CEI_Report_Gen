@@ -1,7 +1,9 @@
 using System.IO.Compression;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
@@ -16,7 +18,10 @@ public static class Program
 {
     public static int Main(string[] args)
     {
-        if (args.Length == 0 || args[0] is "help" or "--help" or "-h")
+        if (args.Length == 0)
+            return GuiApplication.Run();
+
+        if (args[0] is "help" or "--help" or "-h")
         {
             Console.WriteLine(Usage());
             return 0;
@@ -93,6 +98,7 @@ public sealed record ProcessingRecord(
 public sealed class ProcessingSummary
 {
     public List<ProcessingRecord> Records { get; } = new();
+    public string? LogPath { get; set; }
     public int Discovered => Records.Count;
     public int Converted => Records.Count(r => r.Status == ProcessingStatus.Converted);
     public int AlreadyCompliant => Records.Count(r => r.Status == ProcessingStatus.AlreadyCompliant);
@@ -124,19 +130,20 @@ public static class FixerEngine
     private const int CaptionGapTwips = 480;
     private static readonly Regex PhotoCaption = new(@"^Photo\s+\d+(?::|\s|$)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public static ProcessingSummary Scan(string source, bool recursive)
+    public static ProcessingSummary Scan(string source, bool recursive, Action<string>? status = null)
     {
         var files = Discover(source, recursive, null);
         var summary = new ProcessingSummary();
         foreach (var file in files)
         {
+            status?.Invoke(file);
             summary.Records.Add(Inspect(file));
         }
 
         return summary;
     }
 
-    public static ProcessingSummary Convert(string source, string destination, bool recursive)
+    public static ProcessingSummary Convert(string source, string destination, bool recursive, Action<string>? status = null)
     {
         ValidatePaths(source, destination, recursive);
         Directory.CreateDirectory(destination);
@@ -144,13 +151,14 @@ public static class FixerEngine
         var summary = new ProcessingSummary();
         foreach (var file in files)
         {
+            status?.Invoke(file);
             var relative = File.Exists(source) ? Path.GetFileName(source) : Path.GetRelativePath(source, file);
             var output = Path.Combine(destination, relative);
             var record = ConvertOne(file, output);
             summary.Records.Add(record);
         }
 
-        WriteCsv(destination, summary.Records);
+        summary.LogPath = WriteCsv(summary, destination);
         return summary;
     }
 
@@ -606,17 +614,20 @@ public static class FixerEngine
     private static string SafeReason(Exception exception)
         => exception is UnauthorizedAccessException ? "protected or inaccessible document" : exception.Message.Replace(Environment.NewLine, " ");
 
-    private static void WriteCsv(string destination, IEnumerable<ProcessingRecord> records)
+    public static string WriteCsv(ProcessingSummary summary, string destination)
     {
+        Directory.CreateDirectory(destination);
         var path = Path.Combine(destination, "conversion-log.csv");
         if (File.Exists(path))
             path = Path.Combine(destination, "conversion-log-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss") + ".csv");
         using var writer = new StreamWriter(path, false, new UTF8Encoding(false));
         writer.WriteLine("OriginalFile,DestinationFile,Status,OriginalPhotoCount,ConvertedPhotoCount,Validation,Reason");
-        foreach (var record in records)
+        foreach (var record in summary.Records)
         {
             writer.WriteLine(string.Join(',', new[] { record.SourcePath, record.DestinationPath ?? "", record.Status.ToString(), record.OriginalPhotoCount.ToString(), record.ConvertedPhotoCount.ToString(), record.Validation, record.Reason }.Select(Csv)));
         }
+        summary.LogPath = path;
+        return path;
     }
 
     private static string Csv(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";

@@ -30,6 +30,28 @@ void Assert(bool condition, string message)
     Console.WriteLine("  ok: " + message);
 }
 
+var guiReady = false;
+Exception? guiError = null;
+var guiThread = new Thread(() =>
+{
+    try
+    {
+        var window = new MainWindow();
+        guiReady = window.SourcePathBox is not null && window.DestinationPathBox is not null &&
+                   window.RecursiveCheckBox is not null && window.ScanButton is not null &&
+                   window.RunButton is not null && window.ProgressIndicator is not null;
+        window.Close();
+    }
+    catch (Exception exception)
+    {
+        guiError = exception;
+    }
+});
+guiThread.SetApartmentState(ApartmentState.STA);
+guiThread.Start();
+guiThread.Join();
+Assert(guiReady && guiError is null, "WPF graphical interface constructs on an STA thread");
+
 try
 {
     CreateLegacyReport(legacy, 5, includeNarrativeTable: true);
