@@ -46,7 +46,7 @@ Results:
 
 ## Installer refresh
 
-The legacy WiX installer was rebuilt from a self-contained `win-x64` Release publish at commit `601ee1b876279ca3b9267127cc037c60aca7f02e`. The refreshed MSI is available locally at `tmp/lm11-installer-output/SPINgen_0.4.0-alpha_x64.msi` (SHA-256 `8B8C5DC8445A45E683D8A6797521BCAB235918ECECA86CD6CAC106F3CFF1513C`). Administrative extraction into an isolated temporary directory completed successfully, and the packaged `CEI.ReportGenerator.App.exe` hash matched the publish input exactly. The installer was not installed over the current application.
+The legacy WiX installer was rebuilt from a self-contained `win-x64` Release publish at commit `601ee1b876279ca3b9267127cc037c60aca7f02e`. The refreshed MSI is available locally at `tmp/lm11-installer-output/SPINgen_0.4.0-alpha_x64.msi` (SHA-256 `FC6F96AE4BDABA168B3868DF49D01572B71707967F18F67F477687876D400AFF`). Administrative extraction into an isolated temporary directory completed successfully, and the packaged `CEI.ReportGenerator.App.exe` hash matched the publish input exactly. The installer was not installed over the current application.
 
 The automated verification inspects the generated OpenXML produced by the actual report-generation path. Microsoft Word interactive rendering was not available in this execution environment, so visual product-owner review remains required for the published UAT executable and a representative generated report.
 
