@@ -140,7 +140,7 @@ internal static class IssuedReportDateCultureChecks
             AssertBodyContains(body, "Results: none — 東京", $"{cultureName} results remain unchanged");
             AssertBodyContains(body, "Photo 1: Photo caption — façade ✓", $"{cultureName} photo caption remains unchanged");
             AssertBodyContains(body, "Zoë Inspector", $"{cultureName} inspector identification remains unchanged");
-            CompatibilityChecks.VerifyValidation(document.MainDocumentPart!, 2, $"{cultureName} {(format ?? "default")} report");
+            CompatibilityChecks.VerifyValidation(document.MainDocumentPart!, 1, $"{cultureName} {(format ?? "default")} report");
             AssertPhotoAndSignatures(document, media[0], media[1], media[2], cultureName);
             AssertTypedSignatures(body, cultureName);
             var parsed = HistoricalDocumentParser.Parse(output);

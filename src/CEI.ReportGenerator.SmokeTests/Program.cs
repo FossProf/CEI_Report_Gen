@@ -2896,6 +2896,7 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, string[] or
     {
         Assert(bodyText.Contains("Photo " + photoCount + ": "), $"photo {photoCount} caption prefix renumbered");
         Assert(bodyText.Contains("Inspection photo " + photoCount + " documentation."), $"photo {photoCount} caption filled");
+        Assert(!bodyText.Contains("PHOTO DOCUMENTATION", StringComparison.OrdinalIgnoreCase), "generated report removes the redundant photo section heading");
     }
 
     Assert(!bodyText.Contains("Repeat this photo page", StringComparison.OrdinalIgnoreCase), "template instructions removed from output");
@@ -2923,24 +2924,35 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, string[] or
 
     AssertLogosUnchanged(templatePath, docxPath);
 
-    VerifyValidation(mainPart, 1 + (photoCount + 1) / 2, $"{photoCount}-photo report");
+    VerifyValidation(mainPart, 1, $"{photoCount}-photo report");
     Console.WriteLine($"  Document verified: {blips.Count} images embedded, no unresolved placeholders.");
 }
 
 static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCount, string[] orderedMedia)
 {
-    const long PhotoHeightEmu = 3474720; // 3.8 inches (two photos + captions per page)
-    var photos = body.Descendants<DW.Inline>()
-        .Where(i => i.Extent is not null && i.Extent.Cy?.Value == PhotoHeightEmu)
+    const long EmuPerTwip = 635;
+    const long captionAllowance = 360000;
+    const long captionGap = 480 * EmuPerTwip;
+    const long paginationSafety = 180000;
+    var photoParagraphs = body.Elements<Paragraph>()
+        .Where(p => p.Descendants<DW.Inline>().Any() && p.NextSibling<Paragraph>() is { } next && next.InnerText.StartsWith("Photo ", StringComparison.Ordinal))
         .ToList();
-    Assert(photos.Count == photoCount, $"expected {photoCount} photo drawing(s) at 3.8-inch height, found {photos.Count}");
+    var photos = photoParagraphs.Select(p => p.Descendants<DW.Inline>().Single()).ToList();
+    Assert(photos.Count == photoCount, $"expected {photoCount} body-level photo drawing(s), found {photos.Count}");
+    Assert(photoParagraphs.All(p => !p.Ancestors<Table>().Any()), "inspection photographs are not nested in tables");
 
     for (var index = 0; index < photos.Count; index++)
     {
         var photo = photos[index];
-        var caption = photo.Ancestors<TableRow>().First().NextSibling<TableRow>()?.InnerText;
+        var caption = photoParagraphs[index].NextSibling<Paragraph>()?.InnerText;
         Assert(caption == $"Photo {index + 1}: Inspection photo {index + 1} documentation.",
             $"photo {index + 1} has its matching caption, got '{caption}'");
+        Assert(photo.Descendants<A.GraphicFrameLocks>().FirstOrDefault()?.NoChangeAspect?.Value == true,
+            $"photo {index + 1} has Word aspect-ratio locking enabled");
+        var imageSpacing = photoParagraphs[index].ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
+        var captionSpacing = photoParagraphs[index].NextSibling<Paragraph>()?.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
+        Assert(imageSpacing?.After?.Value == "0" && captionSpacing?.Before?.Value == "0" && captionSpacing.After?.Value == "480",
+            $"photo {index + 1} and caption use accepted spacing");
         var blip = photo.Descendants<A.Blip>().First();
         var part = (ImagePart)mainPart.GetPartById(blip.Embed!);
         var temp = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".img");
@@ -2954,9 +2966,18 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
 
             Assert(FileHash(temp) == FileHash(orderedMedia[index]), $"photo {index + 1} embeds the expected image in order");
             var (naturalWidth, naturalHeight) = ImageInfo.GetPixelSize(temp);
-            var expectedCx = (long)(PhotoHeightEmu * (double)naturalWidth / naturalHeight);
-            Assert(Math.Abs(expectedCx - photo.Extent!.Cx!.Value) <= 1,
-                $"photo width {photo.Extent.Cx} EMU is aspect-locked to 3.8-inch height (expected ~{expectedCx})");
+            var expectedRatio = naturalWidth / (double)naturalHeight;
+            var actualRatio = photo.Extent!.Cx!.Value / (double)photo.Extent.Cy!.Value;
+            Assert(Math.Abs(expectedRatio - actualRatio) <= 0.01,
+                $"photo {index + 1} preserves its source aspect ratio");
+            var section = body.Elements<SectionProperties>().LastOrDefault() ?? body.Descendants<SectionProperties>().LastOrDefault();
+            var pageSize = section?.GetFirstChild<PageSize>();
+            var pageMargin = section?.GetFirstChild<PageMargin>();
+            var maxWidth = ((pageSize?.Width?.Value ?? 12240) - (pageMargin?.Left?.Value ?? 1440) - (pageMargin?.Right?.Value ?? 1440)) * EmuPerTwip;
+            var usableHeight = ((pageSize?.Height?.Value ?? 15840) - (pageMargin?.Top?.Value ?? 1440) - (pageMargin?.Bottom?.Value ?? 1440)) * EmuPerTwip;
+            var maxHeight = (usableHeight - (captionAllowance * 2) - (captionGap * 2) - paginationSafety) / 2;
+            Assert(photo.Extent.Cx.Value > 0 && photo.Extent.Cy.Value > 0 && photo.Extent.Cx.Value <= maxWidth && photo.Extent.Cy.Value <= maxHeight,
+                $"photo {index + 1} dimensions remain positive and within page bounds");
         }
         finally
         {
@@ -2967,44 +2988,16 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
 
 static void AssertPhotoTablesBorderless(Body body, int photoCount)
 {
-    const long PhotoHeightEmu = 3474720;
-    var photoTables = body.Descendants<DW.Inline>()
-        .Where(i => i.Extent is not null && i.Extent.Cy?.Value == PhotoHeightEmu)
-        .Select(i => i.Ancestors<Table>().FirstOrDefault())
-        .Where(t => t is not null)
-        .Distinct()
+    var photoParagraphs = body.Elements<Paragraph>()
+        .Where(p => p.Descendants<DW.Inline>().Any() && p.NextSibling<Paragraph>() is { } next && next.InnerText.StartsWith("Photo ", StringComparison.Ordinal))
         .ToList();
-
-    if (photoCount == 0)
-    {
-        Assert(photoTables.Count == 0, "zero-photo report has no photo tables");
-        return;
-    }
-
-    var expectedTables = (photoCount + 1) / 2;
-    Assert(photoTables.Count == expectedTables, $"expected {expectedTables} photo table page(s) for {photoCount} photo(s), found {photoTables.Count}");
-
-    foreach (var table in photoTables)
-    {
-        foreach (var cell in table!.Descendants<TableCell>())
-        {
-            var borders = cell.TableCellProperties?.GetFirstChild<TableCellBorders>();
-            Assert(borders is null || BordersAreHidden(borders), "photo table cell borders are hidden in generated output");
-        }
-    }
+    Assert(photoParagraphs.Count == photoCount, $"expected {photoCount} generated photo paragraphs, found {photoParagraphs.Count}");
+    Assert(photoParagraphs.All(p => !p.Ancestors<Table>().Any()), "generated inspection photographs have no containing tables");
+    Assert(!bodyTextHasPhotoHeading(body), "generated output has no photo section heading");
 }
 
-static bool BordersAreHidden(TableCellBorders borders)
-    => IsHiddenBorder(borders.TopBorder)
-       && IsHiddenBorder(borders.LeftBorder)
-       && IsHiddenBorder(borders.BottomBorder)
-       && IsHiddenBorder(borders.RightBorder);
-
-static bool IsHiddenBorder(BorderType? border)
-    => border is null
-       || border.Val?.Value is null
-       || border.Val.Value == BorderValues.Nil
-       || border.Val.Value == BorderValues.None;
+static bool bodyTextHasPhotoHeading(Body body)
+    => string.Concat(body.Descendants<Text>().Select(t => t.Text)).Contains("PHOTO DOCUMENTATION", StringComparison.OrdinalIgnoreCase);
 
 static void AssertLogosUnchanged(string templatePath, string outputPath)
 {

@@ -49,7 +49,11 @@ public static class TemplateFiller
 {
     private const long EmuPerPixel = 9525; // 914400 EMU per inch at 96 DPI
 
-    private const long PhotoHeightEmu = 3474720; // 3.8 inches: two photos + captions fit one page (template rows are 5636 twips)
+    private const long EmuPerTwip = 635;
+    private const long PhotoPairCaptionAllowanceEmu = 360000;
+    private const int PhotoCaptionGapTwips = 480;
+    private const long PhotoCaptionGapEmu = PhotoCaptionGapTwips * EmuPerTwip;
+    private const long PhotoPaginationSafetyAllowanceEmu = 180000;
 
     private static readonly string RelationshipNamespace =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -437,27 +441,68 @@ public static class TemplateFiller
             return;
         }
 
-        MakeTableInline(place.Table);
-        RemovePhotoTableBorders(place.Table);
-
-        var slots = new List<PhotoSlot>(place.Slots);
+        var imageTemplate = place.Slots[0].ImageParagraph;
+        var captionTemplate = place.Slots[0].CaptionParagraph;
+        var table = place.Table;
+        var (maxWidthEmu, maxHeightEmu) = CalculatePhotoBounds(body);
+        var headingPageBreak = place.HeadingParagraph?.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null;
         var photoId = 1000;
 
-        if (photos.Count > slots.Count)
+        place.HeadingParagraph?.Remove();
+        place.InstructionParagraph?.Remove();
+
+        for (var i = 0; i < photos.Count; i++)
         {
-            ExpandPhotoTables(place, photos.Count, slots);
+            var imageParagraph = ClonePhotoParagraph(imageTemplate, keepWithNext: true, pageBreakBefore: (i > 0 && i % 2 == 0) || (i == 0 && headingPageBreak), spacingAfterTwips: 0, clearContent: true);
+            var captionParagraph = ClonePhotoParagraph(captionTemplate, keepWithNext: false, pageBreakBefore: false, spacingAfterTwips: PhotoCaptionGapTwips, clearContent: false);
+            table.InsertBeforeSelf(imageParagraph);
+            imageParagraph.InsertAfterSelf(captionParagraph);
+            InsertPhoto(mainPart, imageParagraph, photos[i], ref photoId, maxWidthEmu, maxHeightEmu);
+            FillCaption(captionParagraph, i + 1, photos[i].Caption);
         }
 
-        for (var i = 0; i < slots.Count && i < photos.Count; i++)
+        table.Remove();
+    }
+
+    private static Paragraph ClonePhotoParagraph(Paragraph source, bool keepWithNext, bool pageBreakBefore, int spacingAfterTwips, bool clearContent)
+    {
+        var paragraph = (Paragraph)source.CloneNode(true);
+        if (clearContent)
         {
-            InsertPhoto(mainPart, slots[i].ImageParagraph, photos[i], ref photoId);
-            FillCaption(slots[i].CaptionParagraph, i + 1, photos[i].Caption);
+            foreach (var child in paragraph.ChildElements.Where(child => child is not ParagraphProperties).ToList())
+                child.Remove();
         }
 
-        for (var i = photos.Count; i < slots.Count; i++)
-        {
-            RemoveSlotRows(slots[i]);
-        }
+        var properties = paragraph.ParagraphProperties ?? paragraph.PrependChild(new ParagraphProperties());
+        properties.RemoveAllChildren<SpacingBetweenLines>();
+        properties.RemoveAllChildren<Justification>();
+        properties.RemoveAllChildren<KeepNext>();
+        properties.RemoveAllChildren<KeepLines>();
+        properties.RemoveAllChildren<PageBreakBefore>();
+        if (keepWithNext) properties.AppendChild(new KeepNext());
+        if (pageBreakBefore) properties.AppendChild(new PageBreakBefore());
+        properties.AppendChild(new SpacingBetweenLines { Before = "0", After = spacingAfterTwips.ToString(CultureInfo.InvariantCulture), Line = "240", LineRule = LineSpacingRuleValues.Auto });
+        properties.AppendChild(new Justification { Val = JustificationValues.Center });
+        return paragraph;
+    }
+
+    private static (long MaxWidthEmu, long MaxHeightEmu) CalculatePhotoBounds(Body body)
+    {
+        var section = body.Elements<SectionProperties>().LastOrDefault()
+            ?? body.Descendants<SectionProperties>().LastOrDefault();
+        var pageSize = section?.GetFirstChild<PageSize>();
+        var pageMargin = section?.GetFirstChild<PageMargin>();
+        var pageWidth = (pageSize?.Width?.Value ?? 12240) * EmuPerTwip;
+        var pageHeight = (pageSize?.Height?.Value ?? 15840) * EmuPerTwip;
+        var left = (pageMargin?.Left?.Value ?? 1440) * EmuPerTwip;
+        var right = (pageMargin?.Right?.Value ?? 1440) * EmuPerTwip;
+        var top = (pageMargin?.Top?.Value ?? 1440) * EmuPerTwip;
+        var bottom = (pageMargin?.Bottom?.Value ?? 1440) * EmuPerTwip;
+        var usableWidth = Math.Max(1, pageWidth - left - right);
+        var usableHeight = Math.Max(1, pageHeight - top - bottom);
+        var overhead = (PhotoPairCaptionAllowanceEmu * 2) + (PhotoCaptionGapEmu * 2) + PhotoPaginationSafetyAllowanceEmu;
+        var maxHeight = Math.Max(1, (usableHeight - overhead) / 2);
+        return (usableWidth, maxHeight);
     }
 
     private static void ExpandPhotoTables(PhotoPlace place, int photoCount, List<PhotoSlot> slots)
@@ -749,7 +794,7 @@ public static class TemplateFiller
         sectPr.InsertBeforeSelf(trailingParagraph);
     }
 
-    private static void InsertPhoto(MainDocumentPart mainPart, Paragraph paragraph, Photo photo, ref int photoId)
+    private static void InsertPhoto(MainDocumentPart mainPart, Paragraph paragraph, Photo photo, ref int photoId, long maxWidthEmu, long maxHeightEmu)
     {
         foreach (var run in paragraph.Elements<Run>().ToList())
         {
@@ -766,26 +811,16 @@ public static class TemplateFiller
 
         var (naturalWidth, naturalHeight) = ImageInfo.GetPixelSize(photo.SourcePath);
 
-        var naturalWidthEmu = naturalWidth * EmuPerPixel;
-        var naturalHeightEmu = naturalHeight * EmuPerPixel;
-        var cy = PhotoHeightEmu;
-        var cx = (long)(PhotoHeightEmu * naturalWidthEmu / (double)naturalHeightEmu);
+        var naturalWidthEmu = Math.Max(1L, naturalWidth * EmuPerPixel);
+        var naturalHeightEmu = Math.Max(1L, naturalHeight * EmuPerPixel);
+        var scale = Math.Min(1d, Math.Min(maxWidthEmu / (double)naturalWidthEmu, maxHeightEmu / (double)naturalHeightEmu));
+        var cx = Math.Max(1L, (long)(naturalWidthEmu * scale));
+        var cy = Math.Max(1L, (long)(naturalHeightEmu * scale));
 
         var drawing = CreateInlineDrawing(relationshipId, cx, cy, photoId);
         photoId++;
         paragraph.AppendChild(new Run(drawing));
 
-        var cell = paragraph.Ancestors<TableCell>().FirstOrDefault();
-        if (cell is not null)
-        {
-            foreach (var other in cell.Elements<Paragraph>().Where(p => !ReferenceEquals(p, paragraph)).ToList())
-            {
-                if (!string.IsNullOrWhiteSpace(PhotoTable.ParagraphText(other)))
-                {
-                    other.Remove();
-                }
-            }
-        }
     }
 
     private static string NewRelationshipId(MainDocumentPart mainPart)
