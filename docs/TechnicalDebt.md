@@ -28,7 +28,11 @@ F1.8a qualification: drag lifecycle, bounded destination-row mapping and model/h
 
 F1.8b qualification: completed drag synchronization is implemented and covered by the live host pathway, but full STA visual, pointer-capture-loss, focus and scrolling verification remains product-owner UAT work.
 
-F1.9 qualification: title/grip visibility and resize candidate validation are implemented, while full STA visual guide, resize-handle, focus, scrolling and pointer interaction verification remains product-owner UAT work. F1.9a adds bounded registry-backed optional membership and an edit-only toolbox; persistence, profiles and new widgets remain deferred.
+F1.9 qualification: title/grip visibility and resize candidate validation are implemented, while full STA visual guide, resize-handle, focus, scrolling and pointer interaction verification remains product-owner UAT work. F1.9a adds bounded registry-backed optional membership and an edit-only toolbox; profiles and new widgets remain deferred.
+
+F1.9a.1 qualification: shared `Auto` plus minimum-row geometry is implemented and actual WPF bounds remain stable across repeated edit/lock cycles. Product-owner verification at minimum/maximized windows and normal scrolling remains a UAT concern.
+
+F1.10 qualification: versioned Overview layout persistence is implemented in a separate local-app-data JSON file with validated startup restore, atomic save, stored-widget recall state and safe corruption fallback. Named profiles, export/import, per-project layouts and cross-device synchronization remain deferred to later authorized work.
 
 ### TD-001 — Incomplete synthetic native advisory verification
 

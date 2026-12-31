@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly OverviewRefreshCoordinator _overviewRefreshCoordinator = new();
     private readonly WorkspaceNavigator _workspaceNavigator = new(WorkspaceRegistry.CreateDefault());
     private readonly LayoutEditSession _overviewLayoutEditSession = new(OverviewWorkspaceDefinition.Create());
+    private readonly WorkbenchLayoutStore _workbenchLayoutStore = new();
     private readonly WorkbenchWidgetRegistry _overviewWidgetRegistry = OverviewWorkspaceDefinition.Registry;
     private List<RecentProjectEntry> _recentProjects = new();
     private List<OverviewReportItem> _recentReports = new();
@@ -36,10 +37,23 @@ public partial class MainWindow : Window
     private bool _resizeActive;
     private IReadOnlyList<FramePlacement>? _resizeStartCandidate;
     private readonly Dictionary<Button, Point> _toolboxDragStarts = new();
+    private string _layoutStartupStatus = string.Empty;
 
     public MainWindow()
     {
         InitializeComponent();
+        var overviewWorkspace = OverviewWorkspaceDefinition.Create();
+        if (_workbenchLayoutStore.TryLoad(overviewWorkspace, out var savedLayout, out var restoreDiagnostic))
+        {
+            if (_overviewLayoutEditSession.RestoreApplied(savedLayout))
+                _layoutStartupStatus = restoreDiagnostic;
+            else
+                _layoutStartupStatus = $"Saved Overview layout was not restored: {_overviewLayoutEditSession.LastDiagnostic} The verified default layout is active.";
+        }
+        else if (!restoreDiagnostic.StartsWith("No saved Overview layout", StringComparison.Ordinal))
+        {
+            _layoutStartupStatus = restoreDiagnostic;
+        }
         ConfigureOverviewWorkbench();
         ConfigureWorkspaceNavigation();
     }
@@ -53,7 +67,9 @@ public partial class MainWindow : Window
         _quickActionsFrame.OpenProjectRequested += (_, _) => OpenProject();
         _quickActionsFrame.SettingsRequested += (_, _) => OpenApplicationSettings();
 
-        var workspace = OverviewWorkspaceDefinition.Create();
+        var defaultWorkspace = OverviewWorkspaceDefinition.Create();
+        var workspace = new CEI.ReportGenerator.App.Views.Workbench.Models.WorkspaceDefinition(defaultWorkspace.WorkspaceId, defaultWorkspace.Frames,
+            _overviewLayoutEditSession.AppliedPlacements, defaultWorkspace.ColumnCount);
         OverviewWorkbench.FrameDragDelta += OverviewWorkbench_FrameDragDelta;
         OverviewWorkbench.FrameDragStarted += OverviewWorkbench_FrameDragStarted;
         OverviewWorkbench.FrameDragCompleted += OverviewWorkbench_FrameDragCompleted;
@@ -296,6 +312,7 @@ public partial class MainWindow : Window
     {
         RefreshRecentProjects();
         TryReopenLastProjectOnStartup();
+        if (!string.IsNullOrWhiteSpace(_layoutStartupStatus)) WorkspaceStatus.Text = _layoutStartupStatus;
     }
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -375,8 +392,19 @@ public partial class MainWindow : Window
             WorkspaceStatus.Text = $"Layout could not be applied: {OverviewWorkbench.LastDiagnostic}";
             return;
         }
+
+        try
+        {
+            _workbenchLayoutStore.Save(_overviewLayoutEditSession.ExportCandidateSnapshot(), OverviewWorkspaceDefinition.Create());
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            WorkspaceStatus.Text = $"Layout applied for preview but could not be saved. Retry Apply or Cancel. {exception.Message}";
+            return;
+        }
+
         _overviewLayoutEditSession.Apply();
-        ExitLayoutEditMode("Layout applied for this session.");
+        ExitLayoutEditMode("Layout applied and saved for future sessions.");
     }
 
     private void CancelLayoutButton_Click(object sender, RoutedEventArgs e)

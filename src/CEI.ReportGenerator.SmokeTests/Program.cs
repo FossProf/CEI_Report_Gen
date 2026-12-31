@@ -48,6 +48,7 @@ try
     OverviewRefreshCoordinatorChecks.Run();
     WorkspaceNavigationChecks.Run();
     LayoutEditSessionChecks.Run();
+    WorkbenchLayoutStoreChecks.Run(workspace);
     Console.WriteLine("\n== Recent project store isolation coverage ==");
     RecentProjectStoreChecks.Run(workspace);
     WorkbenchLayoutChecks.Run();

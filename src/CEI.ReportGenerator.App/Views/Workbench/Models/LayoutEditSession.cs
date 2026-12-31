@@ -24,7 +24,37 @@ public sealed class LayoutEditSession
     public IReadOnlyList<FramePlacement> CandidatePlacements { get; private set; } = Array.Empty<FramePlacement>();
     public IReadOnlyList<FramePlacement> DefaultPlacements => _defaultPlacements;
     public IReadOnlyCollection<string> StoredFrameIds => _candidateStoredPlacements.Keys;
+    public IReadOnlyDictionary<string, FramePlacement> AppliedStoredPlacements
+        => new System.Collections.ObjectModel.ReadOnlyDictionary<string, FramePlacement>(_appliedStoredPlacements);
     public string LastDiagnostic { get; private set; } = string.Empty;
+
+    public WorkbenchLayoutSnapshot ExportAppliedSnapshot()
+        => new(WorkbenchLayoutStore.CurrentSchemaVersion, _workspace.WorkspaceId, AppliedPlacements.ToArray(),
+            new Dictionary<string, FramePlacement>(_appliedStoredPlacements, StringComparer.Ordinal));
+
+    public WorkbenchLayoutSnapshot ExportCandidateSnapshot()
+        => new(WorkbenchLayoutStore.CurrentSchemaVersion, _workspace.WorkspaceId, CandidatePlacements.ToArray(),
+            new Dictionary<string, FramePlacement>(_candidateStoredPlacements, StringComparer.Ordinal));
+
+    public bool RestoreApplied(WorkbenchLayoutSnapshot snapshot)
+    {
+        var validation = WorkbenchLayoutStore.ValidateSnapshot(snapshot, _workspace);
+        if (!validation.IsValid)
+        {
+            LastDiagnostic = string.Join(" ", validation.Errors);
+            return false;
+        }
+
+        AppliedPlacements = Array.AsReadOnly(snapshot.ActivePlacements.ToArray());
+        _appliedStoredPlacements = new(snapshot.StoredPlacements, StringComparer.Ordinal);
+        _preEditPlacements = AppliedPlacements;
+        _preEditStoredPlacements = new(_appliedStoredPlacements, StringComparer.Ordinal);
+        _candidateStoredPlacements = new(_appliedStoredPlacements, StringComparer.Ordinal);
+        CandidatePlacements = Array.AsReadOnly(AppliedPlacements.ToArray());
+        IsEditing = false;
+        LastDiagnostic = string.Empty;
+        return true;
+    }
 
     public void Begin()
     {

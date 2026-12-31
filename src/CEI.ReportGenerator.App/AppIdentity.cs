@@ -2,7 +2,7 @@ using System.IO;
 
 namespace CEI.ReportGenerator.App;
 
-internal static class AppIdentity
+public static class AppIdentity
 {
     public const string CurrentName = "SPINgen";
 
@@ -25,4 +25,10 @@ internal static class AppIdentity
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             LegacyName,
             "settings.json");
+
+    public static string DefaultWorkbenchLayoutFilePath()
+        => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            CurrentName,
+            "workbench-layout.json");
 }
