@@ -77,10 +77,10 @@ Additional synthetic rejection fixtures are included as `invalid-null-placement.
 
 The final source commit, executable timestamp and SHA-256 are recorded below.
 
-- Source commit: `6a7b3f88ce378d820b76949425aad1a7ed49a878`
+- Source commit: `c09b2434c5cff6259b1f59bd762a94b24af317ad`
 - Configuration: Release, self-contained `win-x64`, single-file
-- Build timestamp (UTC): `2026-12-31T03:39:52.6240493Z`
-- Executable SHA-256: `C4E955DAFD1A9CFF10AC90C0E0FED9E1110CC6419D9E924D6A281AB975638525`
+- Build timestamp (UTC): `2026-12-31T03:48:19.9014246Z`
+- Executable SHA-256: `CEC40FAF1C3F25FC49A3961AB35406076E11E516057B5B2EC5981498524C1101`
 - Executable size: 148,689,073 bytes
 - Startup/shutdown verification: launched with an isolated `LOCALAPPDATA` profile, remained running, and closed cleanly; no real user layout file was accessed.
 

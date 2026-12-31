@@ -237,5 +237,5 @@ TD-014, TD-016 and TD-017 are resolved by the authorized corrections in this con
 - **Description / impact:** Invalid or unsupported layout JSON is intentionally retained for diagnosis and copied to a uniquely named recovery file only when a later valid Apply is ready to replace it. This protects customization evidence while allowing safe recovery; it does not provide profiles, cross-device synchronization or automatic corruption repair.
 - **Priority / status / release gate:** LOW / RESOLVED / not blocking.
 - **Dependencies:** Product-owner approval remains required before deleting or restoring an operational user's layout file.
-- **Resolution / criteria:** Null, duplicate, missing-property, schema, membership and geometry failures fall back safely; backup failure prevents replacement; normal updates avoid unnecessary backups. **Resolution evidence:** `6a7b3f88ce378d820b76949425aad1a7ed49a878`.
+- **Resolution / criteria:** Null, duplicate, missing-property, schema, membership and geometry failures fall back safely; backup failure prevents replacement; normal updates avoid unnecessary backups. **Resolution evidence:** `c09b2434c5cff6259b1f59bd762a94b24af317ad`.
 - **Authority / resolution:** Technical reviewer; verified by production-path regression tests and isolated UAT launch.
