@@ -58,13 +58,34 @@ internal static class WorkbenchLayoutStoreChecks
 
         File.WriteAllText(path, "{ malformed json");
         var malformedBytes = File.ReadAllBytes(path);
-        Assert(!store.TryLoad(workspace, out _, out var malformedDiagnostic) && malformedDiagnostic.Contains("could not be read", StringComparison.OrdinalIgnoreCase),
+        Assert(!store.TryLoad(workspace, out _, out var malformedDiagnostic) && malformedDiagnostic.Contains("not restored", StringComparison.OrdinalIgnoreCase),
             "malformed JSON falls back without preventing startup");
         Assert(File.ReadAllBytes(path).SequenceEqual(malformedBytes), "malformed layout is preserved for diagnosis");
+
+        File.WriteAllText(path, "{\"schemaVersion\":1,\"workspaceId\":\"overview\",\"activePlacements\":[null],\"storedPlacements\":{}}");
+        Assert(!store.TryLoad(workspace, out _, out var nullActiveDiagnostic) && nullActiveDiagnostic.Contains("null", StringComparison.OrdinalIgnoreCase),
+            "null active placement entries are rejected safely");
+        File.WriteAllText(path, "{\"schemaVersion\":1,\"workspaceId\":\"overview\",\"activePlacements\":[],\"storedPlacements\":{\"overview.quickActions\":null}}");
+        Assert(!store.TryLoad(workspace, out _, out var nullStoredDiagnostic) && nullStoredDiagnostic.Contains("null", StringComparison.OrdinalIgnoreCase),
+            "null stored placement values are rejected safely");
+        File.WriteAllText(path, "{\"schemaVersion\":1,\"workspaceId\":\"overview\",\"activePlacements\":[],\"storedPlacements\":{\"overview.quickActions\":{\"frameId\":\"overview.quickActions\",\"column\":0,\"row\":1,\"columnSpan\":12,\"rowSpan\":1},\"overview.quickActions\":{\"frameId\":\"overview.quickActions\",\"column\":0,\"row\":1,\"columnSpan\":12,\"rowSpan\":1}}}");
+        Assert(!store.TryLoad(workspace, out _, out var duplicateDiagnostic) && duplicateDiagnostic.Contains("more than once", StringComparison.OrdinalIgnoreCase),
+            "duplicate serialized stored-widget keys are rejected safely");
+
+        var invalidBytes = File.ReadAllBytes(path);
+        Assert(store.TryLoad(workspace, out _, out _) == false, "invalid layout remains rejected before replacement");
+        store.Save(snapshot, workspace);
+        Assert(store.LastRecoveryBackupPath is not null && File.Exists(store.LastRecoveryBackupPath),
+            "successful replacement creates a recovery backup after invalid startup data");
+        Assert(File.ReadAllBytes(store.LastRecoveryBackupPath!).SequenceEqual(invalidBytes),
+            "recovery backup preserves the invalid source bytes");
 
         File.WriteAllText(path, JsonSerializer.Serialize(snapshot with { SchemaVersion = WorkbenchLayoutStore.CurrentSchemaVersion + 1 }));
         Assert(!store.TryLoad(workspace, out _, out var versionDiagnostic) && versionDiagnostic.Contains("unsupported", StringComparison.OrdinalIgnoreCase),
             "unsupported schema versions fail safely");
+        store.Save(snapshot, workspace);
+        Assert(store.LastRecoveryBackupPath is not null && File.Exists(store.LastRecoveryBackupPath),
+            "unsupported layout is backed up before a valid replacement");
 
         var invalid = snapshot with
         {
@@ -111,6 +132,7 @@ internal static class WorkbenchLayoutStoreChecks
 
         store.Save(snapshot, workspace);
         var beforeReplacement = File.ReadAllBytes(path);
+        Assert(store.LastRecoveryBackupPath is null, "normal successful updates do not create unnecessary recovery backups");
         store.Save(snapshot with { ActivePlacements = active.Reverse().ToArray() }, workspace);
         Assert(!File.ReadAllBytes(path).SequenceEqual(beforeReplacement), "successful replacement publishes a complete new layout");
 
