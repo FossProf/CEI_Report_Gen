@@ -228,3 +228,14 @@ The current plan retains TD-001, TD-009, TD-010, TD-011, TD-012 and TD-013 as re
 ## Administrative resolution summary
 
 TD-014, TD-016 and TD-017 are resolved by the authorized corrections in this consolidated administrative task. Their containing commit SHA is intentionally not embedded before commit creation; the completion response records the actual SHA without creating a circular self-reference.
+
+### TD-018 - Persisted workbench layout recovery qualification
+
+- **Category / origin:** Persistent layout hardening; F1.10a.
+- **Evidence:** `WorkbenchLayoutStore` shape validation, recovery-backup transaction and Debug/Release smoke suites (3,329 assertions each).
+- **Affected components:** Overview workbench layout file under `%LOCALAPPDATA%\SPINgen`.
+- **Description / impact:** Invalid or unsupported layout JSON is intentionally retained for diagnosis and copied to a uniquely named recovery file only when a later valid Apply is ready to replace it. This protects customization evidence while allowing safe recovery; it does not provide profiles, cross-device synchronization or automatic corruption repair.
+- **Priority / status / release gate:** LOW / RESOLVED / not blocking.
+- **Dependencies:** Product-owner approval remains required before deleting or restoring an operational user's layout file.
+- **Resolution / criteria:** Null, duplicate, missing-property, schema, membership and geometry failures fall back safely; backup failure prevents replacement; normal updates avoid unnecessary backups. **Resolution evidence:** `6a7b3f88ce378d820b76949425aad1a7ed49a878`.
+- **Authority / resolution:** Technical reviewer; verified by production-path regression tests and isolated UAT launch.
