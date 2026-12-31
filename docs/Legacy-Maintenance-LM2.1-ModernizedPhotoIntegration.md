@@ -10,7 +10,7 @@
 - Primary LM1.1 formatting reference: `601ee1b876279ca3b9267127cc037c60aca7f02e`
 - LM1.2c heading-removal reference: `3baf6bd`
 - LM2.1 implementation commit: `3a46e51`
-- LM2.1a corrective implementation commit: recorded after commit publication
+- LM2.1a corrective implementation commit: `0c1bc24`
 
 Only the modernized production generation path was changed. Legacy maintenance branches, `main`, `modernization/net10`, installer configuration, dependencies, package locks and application schemas were not modified.
 
@@ -70,7 +70,7 @@ The isolated self-contained Windows x64 Release build is under `tmp/lm21a-modern
 - SHA-256: `281C3F7583339EAE440F16E2EDCBDD5B68CE48540A92587ADEE217C00C379641`.
 - File length: 148,676,785 bytes.
 - Build timestamp: `2026-12-31T01:30:21.4396187Z`.
-- Source implementation commit: recorded after commit publication.
+- Source implementation commit: `0c1bc24`.
 - Representative generated documents: `tmp/lm21a-modernized-photo-uat/representative-documents/photos-0.docx`, `photos-1.docx`, `photos-2.docx`, `photos-3.docx`, `photos-5.docx` and `photos-7.docx`.
 
 Use the executable and documents only with synthetic or separately authorized project data. It does not replace the operational legacy installation and no production release was created.
