@@ -66,7 +66,14 @@ The package includes a representative synthetic layout JSON at:
 tmp/f110-uat-review/workbench-layout.json
 ```
 
-The final source commit, executable timestamp and SHA-256 are recorded after publication below.
+The final source commit, executable timestamp and SHA-256 are recorded below.
+
+- Source commit: `c510d27`
+- Configuration: Release, self-contained `win-x64`, single-file
+- Build timestamp (UTC): `2026-12-31T02:53:55.9054501Z`
+- Executable SHA-256: `4A205D5F061042A473CE0133ADD67D720954AD7A1083AD20E95BE8A9054A21AB`
+- Executable size: 148,684,977 bytes
+- Startup/shutdown verification: launched with an isolated `LOCALAPPDATA` profile, remained running, and closed cleanly; no real user layout file was accessed.
 
 ## Limitations and rollback
 
