@@ -9,7 +9,7 @@
 - Accepted standalone converter reference: `c1e7666f78014ddd9459bd0ba719360481581da1`
 - Primary LM1.1 formatting reference: `601ee1b876279ca3b9267127cc037c60aca7f02e`
 - LM1.2c heading-removal reference: `3baf6bd`
-- LM2.1 implementation commit: recorded after the correction is committed.
+- LM2.1 implementation commit: `3a46e51`.
 
 Only the modernized production generation path was changed. The legacy maintenance branches, `main`, `modernization/net10`, installer configuration, dependencies, package locks and application schemas were not modified.
 
@@ -59,7 +59,7 @@ The isolated self-contained Windows x64 Release build is under `tmp/lm21-moderni
 - SHA-256: `527F039A2B6FB3C5B7FE4A4F3CF33B5A4445C71EC6CCE47725B24E65AD7569F9`.
 - File length: 67,126,942 bytes.
 - Build timestamp: `2026-12-31T00:21:09.3290376Z`.
-- Source implementation commit: recorded after the LM2.1 correction is committed.
+- Source implementation commit: `3a46e51`.
 
 Use the executable only with synthetic or separately authorized project data. It does not replace the operational legacy installation and no production release was created.
 
