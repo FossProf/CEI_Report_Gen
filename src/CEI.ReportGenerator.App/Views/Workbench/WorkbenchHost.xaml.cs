@@ -11,6 +11,7 @@ namespace CEI.ReportGenerator.App.Views.Workbench;
 
 public partial class WorkbenchHost : UserControl
 {
+    private const double WorkbenchMinimumRowHeight = 140;
     private Dictionary<string, WorkbenchFrame> _frames = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WorkbenchFrame> _retiredFrames = new(StringComparer.Ordinal);
     private WorkspaceDefinition? _workspace;
@@ -244,7 +245,7 @@ public partial class WorkbenchHost : UserControl
                     for (var column = 0; column < workspace.ColumnCount; column++)
                         LayoutGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     for (var row = 0; row < rowCount; row++)
-                        LayoutGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                        LayoutGrid.RowDefinitions.Add(CreateWorkbenchRowDefinition());
                 }
 
                 if (membershipChanged)
@@ -456,8 +457,18 @@ public partial class WorkbenchHost : UserControl
     private void ConfigureEditRows(bool enabled)
     {
         foreach (var row in LayoutGrid.RowDefinitions)
-            row.Height = enabled ? new GridLength(140, GridUnitType.Pixel) : GridLength.Auto;
+        {
+            // Editing and locked mode intentionally share the same row policy.  A
+            // minimum preserves vacant destination rows, while Auto lets the
+            // largest frame content remain usable and the outer ScrollViewer
+            // handle a taller workbench when necessary.
+            row.Height = GridLength.Auto;
+            row.MinHeight = WorkbenchMinimumRowHeight;
+        }
     }
+
+    private static RowDefinition CreateWorkbenchRowDefinition()
+        => new() { Height = GridLength.Auto, MinHeight = WorkbenchMinimumRowHeight };
 
     public bool TryMapDrag(string frameId, double horizontalChange, double verticalChange, out int column, out int row)
     {

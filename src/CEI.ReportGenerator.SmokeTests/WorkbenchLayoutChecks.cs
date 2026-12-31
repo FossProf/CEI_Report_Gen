@@ -122,6 +122,8 @@ internal static class WorkbenchLayoutChecks
                 var window = new Window { Content = host, Width = 980, Height = 720, ShowInTaskbar = false };
                 window.Show();
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
+                Rect FrameBounds(WorkbenchFrame frame)
+                    => frame.TransformToAncestor(window).TransformBounds(new Rect(0, 0, frame.ActualWidth, frame.ActualHeight));
                 Assert(host.FrameInstances[OverviewWorkspaceDefinition.RecentProjectsFrameId].VisibleTitle == "Recent Projects" && host.FrameInstances[OverviewWorkspaceDefinition.QuickActionsFrameId].VisibleTitle == "Quick Actions", "registered titles remain in actual WPF frames");
                 host.SetLayoutEditSurface(true);
                 window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Background);
@@ -157,6 +159,47 @@ internal static class WorkbenchLayoutChecks
                 host.EndPointerResize();
                 host.SetLayoutEditSurface(false);
                 Assert(host.VisibleRowCount == 2, "locked mode removes temporary edit geometry");
+
+                var spacedRows = new WorkspaceDefinition(production.WorkspaceId, production.Frames, new[]
+                {
+                    new FramePlacement(OverviewWorkspaceDefinition.RecentProjectsFrameId, 0, 0, 6, 1),
+                    new FramePlacement(OverviewWorkspaceDefinition.RecentReportsFrameId, 6, 2, 6, 1),
+                    new FramePlacement(OverviewWorkspaceDefinition.QuickActionsFrameId, 0, 4, 12, 1)
+                });
+                host.SetLayoutEditSurface(true);
+                Assert(host.ApplyLayout(spacedRows, contents), "multi-row layout with intentional empty rows applies");
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                var editBounds = host.FrameInstances.ToDictionary(pair => pair.Key, pair => FrameBounds(pair.Value));
+                Assert(host.VisibleRowCount >= 5 && host.GetRowHeight(1) >= 140 && host.GetRowHeight(3) >= 140,
+                    $"empty destination rows retain the shared minimum geometry (rows={host.VisibleRowCount}, row1={host.GetRowHeight(1):R}, row3={host.GetRowHeight(3):R})");
+                host.SetLayoutEditSurface(false);
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                var lockedBounds = host.FrameInstances.ToDictionary(pair => pair.Key, pair => FrameBounds(pair.Value));
+                foreach (var frameId in editBounds.Keys)
+                {
+                    var before = editBounds[frameId];
+                    var after = lockedBounds[frameId];
+                    Assert(Math.Abs(before.Left - after.Left) < 0.5 && Math.Abs(before.Top - after.Top) < 0.5 &&
+                        Math.Abs(before.Width - after.Width) < 0.5 && Math.Abs(before.Height - after.Height) < 0.5,
+                        $"locked mode preserves rendered bounds for {frameId}");
+                }
+                for (var cycle = 1; cycle <= 2; cycle++)
+                {
+                    host.SetLayoutEditSurface(true);
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                    host.SetLayoutEditSurface(false);
+                    window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
+                    foreach (var frameId in lockedBounds.Keys)
+                    {
+                        var before = lockedBounds[frameId];
+                        var after = FrameBounds(host.FrameInstances[frameId]);
+                        Assert(Math.Abs(before.Left - after.Left) < 0.5 && Math.Abs(before.Top - after.Top) < 0.5 &&
+                            Math.Abs(before.Width - after.Width) < 0.5 && Math.Abs(before.Height - after.Height) < 0.5,
+                            $"edit/lock cycle {cycle} does not drift {frameId}");
+                    }
+                }
+                Assert(host.ApplyPlacements(production.Placements), "geometry regression fixture restores the default layout");
+                window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Render);
                 var loadedBeforeMove = loadedCount;
                 var unloadedBeforeMove = unloadedCount;
                 Assert(host.ApplyLayout(moved, replacedContents), "loaded host repositioning succeeds");
