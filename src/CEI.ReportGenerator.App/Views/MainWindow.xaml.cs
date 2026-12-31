@@ -81,12 +81,26 @@ public partial class MainWindow : Window
         OverviewWorkbench.FrameRemoveRequested += OverviewWorkbench_FrameRemoveRequested;
         OverviewWorkbench.WidgetDragOver += OverviewWorkbench_WidgetDragOver;
         OverviewWorkbench.WidgetDropRequested += OverviewWorkbench_WidgetDropRequested;
-        OverviewWorkbench.ApplyLayout(workspace, new Dictionary<string, UIElement>
+        var contentByFrameId = new Dictionary<string, UIElement>
         {
             [OverviewWorkspaceDefinition.RecentProjectsFrameId] = _recentProjectsFrame,
             [OverviewWorkspaceDefinition.RecentReportsFrameId] = _recentReportsFrame,
             [OverviewWorkspaceDefinition.QuickActionsFrameId] = _quickActionsFrame
-        });
+        };
+        if (!OverviewWorkbench.ApplyLayout(workspace, contentByFrameId))
+        {
+            var defaultPlacements = defaultWorkspace.Frames.Select(frame => frame.DefaultPlacement).ToArray();
+            var defaultSnapshot = new WorkbenchLayoutSnapshot(
+                WorkbenchLayoutStore.CurrentSchemaVersion,
+                defaultWorkspace.WorkspaceId,
+                defaultPlacements,
+                new Dictionary<string, FramePlacement>(StringComparer.Ordinal));
+            _overviewLayoutEditSession.RestoreApplied(defaultSnapshot);
+            _layoutStartupStatus = "Saved Overview layout could not be applied by the visual host. The verified default layout is active.";
+            OverviewWorkbench.ApplyLayout(
+                new CEI.ReportGenerator.App.Views.Workbench.Models.WorkspaceDefinition(defaultWorkspace.WorkspaceId, defaultWorkspace.Frames, defaultPlacements, defaultWorkspace.ColumnCount),
+                contentByFrameId);
+        }
     }
 
     private void OverviewWorkbench_FrameDragDelta(object? sender, FrameDragDeltaEventArgs e)
