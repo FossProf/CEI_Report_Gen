@@ -1,5 +1,6 @@
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Wordprocessing;
+using System.Text.RegularExpressions;
 
 namespace CEI.ReportGenerator.Core.Services;
 
@@ -92,8 +93,14 @@ public static class PhotoTable
             return null;
         }
 
-        var text = ParagraphText(paragraph);
-        var expected = preceding ? "photo documentation" : "repeat this photo page";
-        return text.Contains(expected, StringComparison.OrdinalIgnoreCase) ? paragraph : null;
+        var text = Regex.Replace(ParagraphText(paragraph), @"\s+", " ").Trim();
+        if (preceding)
+        {
+            return string.Equals(text, "Photo Documentation", StringComparison.OrdinalIgnoreCase)
+                ? paragraph
+                : null;
+        }
+
+        return text.Contains("repeat this photo page", StringComparison.OrdinalIgnoreCase) ? paragraph : null;
     }
 }

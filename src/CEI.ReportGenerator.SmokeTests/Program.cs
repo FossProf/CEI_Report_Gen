@@ -1280,7 +1280,7 @@ try
         Assert(!WeatherOptions.IsValid(w), $"weather value '{w}' is rejected");
     }
 
-    Console.WriteLine("\n== 0-4 photo generation ==");
+    Console.WriteLine("\n== 0-5 and larger photo generation ==");
     using (var template = WordprocessingDocument.Open(templatePath, false))
         VerifyValidation(RequireMainPart(template), 2, "approved template");
 
@@ -1291,7 +1291,7 @@ try
     InspectionReport? finalizeReport = null;
     GenerationResult? finalizeResult = null;
 
-    for (var photoCount = 0; photoCount <= 4; photoCount++)
+    foreach (var photoCount in new[] { 0, 1, 2, 3, 4, 5, 7 })
     {
         var report = MakeReport(project, photoCount + 1, photoCount, "Sunny", orderedMedia);
         report.Observations = "Reason: Check steel connections.\r\nObservations: All welds visually inspected and found acceptable.\r\nResults: No repairs required.";
@@ -1305,6 +1305,18 @@ try
             finalizeReport = report;
             finalizeResult = result;
         }
+    }
+
+    var multilineReport = MakeReport(project, 4, 3, "Sunny", orderedMedia);
+    multilineReport.Observations = "Reason: Check steel connections.\r\nObservations: All welds visually inspected and found acceptable.\r\nResults: No repairs required.";
+    multilineReport.Photos[1].Caption = "Inspection photo 2 documentation.\nSecond caption line.";
+    var multilinePhotoResult = ReportGenerator.GenerateDraft(project, multilineReport);
+    VerifyGeneratedDocument(multilinePhotoResult.OutputPath, 3, orderedMedia, templatePath);
+    using (var multilineDoc = WordprocessingDocument.Open(multilinePhotoResult.OutputPath, false))
+    {
+        var multilineBody = RequireBody(RequireDocumentRoot(RequireMainPart(multilineDoc)));
+        Assert(string.Concat(multilineBody.Descendants<Text>().Select(t => t.Text)).Contains("Second caption line.", StringComparison.Ordinal),
+            "multiline photo caption is preserved");
     }
 
     Console.WriteLine("\n== Signature typed names render under signatures ==");
@@ -1410,7 +1422,7 @@ try
 
     Console.WriteLine("\n== Invalid weather rejected (failure safety) ==");
     var beforeFailure = project.NextReportNumber;
-    var invalidWeatherReport = MakeReport(project, 6, 1, "Snowing", photoFiles);
+    var invalidWeatherReport = MakeReport(project, 60, 1, "Snowing", photoFiles);
     ExpectGenerationFailure(project, invalidWeatherReport, GenerationStage.ValidateReport,
         e => e.Contains("approved options", StringComparison.OrdinalIgnoreCase));
     Assert(project.NextReportNumber == beforeFailure, "failed generation does not increment report number");
@@ -2891,6 +2903,8 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, string[] or
         Assert(!bodyText.Contains("Repeat this photo page", StringComparison.OrdinalIgnoreCase), "zero-photo report removes repeat instruction");
         Assert(!body.Descendants<Table>().Any(t => t.Descendants<Paragraph>().Any(p => PhotoTable.ParagraphText(p).Contains(".caption}"))),
             "zero-photo report removes the photo table");
+        Assert(!body.Elements<Paragraph>().Any(HasInlinePageBreak),
+            "zero-photo report removes the dedicated photo page break");
     }
     else
     {
@@ -2920,7 +2934,7 @@ static void VerifyGeneratedDocument(string docxPath, int photoCount, string[] or
         "each signature content control contains exactly one signature drawing");
 
     AssertPhotoSizing(mainPart, body, photoCount, orderedMedia);
-    AssertPhotoTablesBorderless(body, photoCount);
+    AssertPhotoParagraphsTableFree(body, photoCount);
 
     AssertLogosUnchanged(templatePath, docxPath);
 
@@ -2940,15 +2954,31 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
     var photos = photoParagraphs.Select(p => p.Descendants<DW.Inline>().Single()).ToList();
     Assert(photos.Count == photoCount, $"expected {photoCount} body-level photo drawing(s), found {photos.Count}");
     Assert(photoParagraphs.All(p => !p.Ancestors<Table>().Any()), "inspection photographs are not nested in tables");
+    if (photoCount > 0)
+    {
+        var first = photoParagraphs[0];
+        var preceding = first.PreviousSibling<Paragraph>();
+        var initialBreaks = (first.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null ? 1 : 0)
+            + (preceding is not null && HasInlinePageBreak(preceding) ? 1 : 0);
+        Assert(initialBreaks == 1, "photographs start on exactly one dedicated page break");
+    }
 
     for (var index = 0; index < photos.Count; index++)
     {
         var photo = photos[index];
         var caption = photoParagraphs[index].NextSibling<Paragraph>()?.InnerText;
-        Assert(caption == $"Photo {index + 1}: Inspection photo {index + 1} documentation.",
+        Assert(caption is not null && caption.StartsWith($"Photo {index + 1}: Inspection photo {index + 1} documentation.", StringComparison.Ordinal),
             $"photo {index + 1} has its matching caption, got '{caption}'");
         Assert(photo.Descendants<A.GraphicFrameLocks>().FirstOrDefault()?.NoChangeAspect?.Value == true,
             $"photo {index + 1} has Word aspect-ratio locking enabled");
+        Assert(photoParagraphs[index].ParagraphProperties?.GetFirstChild<KeepNext>() is not null,
+            $"photo {index + 1} keeps its caption with the image");
+        var expectedPairBreak = index > 0 && index % 2 == 0;
+        var actualPairBreak = photoParagraphs[index].ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null;
+        Assert(actualPairBreak == expectedPairBreak || (index == 0 && actualPairBreak),
+            $"photo {index + 1} has expected pair page-break placement");
+        Assert(photoParagraphs[index].NextSibling<Paragraph>()?.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is null,
+            $"photo {index + 1} caption has no internal page break");
         var imageSpacing = photoParagraphs[index].ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
         var captionSpacing = photoParagraphs[index].NextSibling<Paragraph>()?.ParagraphProperties?.GetFirstChild<SpacingBetweenLines>();
         Assert(imageSpacing?.After?.Value == "0" && captionSpacing?.Before?.Value == "0" && captionSpacing.After?.Value == "480",
@@ -2964,7 +2994,7 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
                 source.CopyTo(file);
             }
 
-            Assert(FileHash(temp) == FileHash(orderedMedia[index]), $"photo {index + 1} embeds the expected image in order");
+            Assert(FileHash(temp) == FileHash(orderedMedia[index % orderedMedia.Length]), $"photo {index + 1} embeds the expected image in order");
             var (naturalWidth, naturalHeight) = ImageInfo.GetPixelSize(temp);
             var expectedRatio = naturalWidth / (double)naturalHeight;
             var actualRatio = photo.Extent!.Cx!.Value / (double)photo.Extent.Cy!.Value;
@@ -2986,7 +3016,7 @@ static void AssertPhotoSizing(MainDocumentPart mainPart, Body body, int photoCou
     }
 }
 
-static void AssertPhotoTablesBorderless(Body body, int photoCount)
+static void AssertPhotoParagraphsTableFree(Body body, int photoCount)
 {
     var photoParagraphs = body.Elements<Paragraph>()
         .Where(p => p.Descendants<DW.Inline>().Any() && p.NextSibling<Paragraph>() is { } next && next.InnerText.StartsWith("Photo ", StringComparison.Ordinal))
@@ -2998,6 +3028,9 @@ static void AssertPhotoTablesBorderless(Body body, int photoCount)
 
 static bool bodyTextHasPhotoHeading(Body body)
     => string.Concat(body.Descendants<Text>().Select(t => t.Text)).Contains("PHOTO DOCUMENTATION", StringComparison.OrdinalIgnoreCase);
+
+static bool HasInlinePageBreak(Paragraph paragraph)
+    => paragraph.Descendants<Break>().Any(b => b.Type?.Value == BreakValues.Page);
 
 static void AssertLogosUnchanged(string templatePath, string outputPath)
 {

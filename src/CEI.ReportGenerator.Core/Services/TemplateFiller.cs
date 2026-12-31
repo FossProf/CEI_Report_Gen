@@ -433,11 +433,14 @@ public static class TemplateFiller
         }
 
         var place = places[0];
+        var dedicatedPageBreak = FindDedicatedPhotoPageBreak(place.Table);
+        var headingPageBreak = place.HeadingParagraph?.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null;
         if (photos.Count == 0)
         {
             place.HeadingParagraph?.Remove();
             place.Table.Remove();
             place.InstructionParagraph?.Remove();
+            dedicatedPageBreak?.Remove();
             return;
         }
 
@@ -445,7 +448,6 @@ public static class TemplateFiller
         var captionTemplate = place.Slots[0].CaptionParagraph;
         var table = place.Table;
         var (maxWidthEmu, maxHeightEmu) = CalculatePhotoBounds(body);
-        var headingPageBreak = place.HeadingParagraph?.ParagraphProperties?.GetFirstChild<PageBreakBefore>() is not null;
         var photoId = 1000;
 
         place.HeadingParagraph?.Remove();
@@ -453,7 +455,7 @@ public static class TemplateFiller
 
         for (var i = 0; i < photos.Count; i++)
         {
-            var imageParagraph = ClonePhotoParagraph(imageTemplate, keepWithNext: true, pageBreakBefore: (i > 0 && i % 2 == 0) || (i == 0 && headingPageBreak), spacingAfterTwips: 0, clearContent: true);
+            var imageParagraph = ClonePhotoParagraph(imageTemplate, keepWithNext: true, pageBreakBefore: (i > 0 && i % 2 == 0) || (i == 0 && headingPageBreak && dedicatedPageBreak is null), spacingAfterTwips: 0, clearContent: true);
             var captionParagraph = ClonePhotoParagraph(captionTemplate, keepWithNext: false, pageBreakBefore: false, spacingAfterTwips: PhotoCaptionGapTwips, clearContent: false);
             table.InsertBeforeSelf(imageParagraph);
             imageParagraph.InsertAfterSelf(captionParagraph);
@@ -462,6 +464,18 @@ public static class TemplateFiller
         }
 
         table.Remove();
+    }
+
+    private static Paragraph? FindDedicatedPhotoPageBreak(Table table)
+    {
+        if (table.PreviousSibling() is not Paragraph paragraph || !string.IsNullOrWhiteSpace(PhotoTable.ParagraphText(paragraph)))
+        {
+            return null;
+        }
+
+        return paragraph.Descendants<Break>().Any(b => b.Type?.Value == BreakValues.Page)
+            ? paragraph
+            : null;
     }
 
     private static Paragraph ClonePhotoParagraph(Paragraph source, bool keepWithNext, bool pageBreakBefore, int spacingAfterTwips, bool clearContent)
