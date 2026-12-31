@@ -1319,6 +1319,28 @@ try
             "multiline photo caption is preserved");
     }
 
+    Console.WriteLine("\n== Photo heading page-break template variant ==");
+    var headingBreakTemplate = Path.Combine(workspace, "Photo Heading Page Break Template.docx");
+    File.Copy(templatePath, headingBreakTemplate);
+    using (var headingDocument = WordprocessingDocument.Open(headingBreakTemplate, true))
+    {
+        var headingBody = RequireBody(RequireDocumentRoot(RequireMainPart(headingDocument)));
+        var headingTable = headingBody.Elements<Table>().First(t => PhotoTable.CollectSlots(t).Count > 0);
+        headingTable.PreviousSibling<Paragraph>()?.Remove();
+        var headingParagraph = new Paragraph(new Run(new Text("Photo Documentation")));
+        headingParagraph.PrependChild(new ParagraphProperties(new PageBreakBefore()));
+        headingTable.InsertBeforeSelf(headingParagraph);
+        RequireDocumentRoot(RequireMainPart(headingDocument)).Save();
+    }
+
+    var originalTemplatePath = project.TemplatePath;
+    project.TemplatePath = headingBreakTemplate;
+    var headingReport = MakeReport(project, 2, 1, "Sunny", orderedMedia);
+    headingReport.Observations = "Reason: Check steel connections.\r\nObservations: All welds visually inspected and found acceptable.\r\nResults: No repairs required.";
+    var headingResult = ReportGenerator.GenerateDraft(project, headingReport);
+    project.TemplatePath = originalTemplatePath;
+    VerifyGeneratedDocument(headingResult.OutputPath, 1, orderedMedia, headingBreakTemplate);
+
     Console.WriteLine("\n== Signature typed names render under signatures ==");
     Assert(SignatureStore.DeriveDisplayName("Signatures/jane_doe.png") == "Jane Doe", "signature file name derives a display name");
     Assert(SignatureStore.DeriveDisplayName("Signatures/ben (1).png") == "Ben", "duplicate signature suffix is stripped from derived name");
