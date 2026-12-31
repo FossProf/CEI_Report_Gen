@@ -10,7 +10,7 @@
 - Primary LM1.1 formatting reference: `601ee1b876279ca3b9267127cc037c60aca7f02e`
 - LM1.2c heading-removal reference: `3baf6bd`
 - LM2.1 implementation commit: `3a46e51`
-- LM2.1a corrective implementation commit: `0c1bc24`
+- LM2.1a corrective implementation commits: `0c1bc24`, `0ac1387`
 
 Only the modernized production generation path was changed. Legacy maintenance branches, `main`, `modernization/net10`, installer configuration, dependencies, package locks and application schemas were not modified.
 
@@ -54,8 +54,8 @@ Results:
 
 - Debug build: PASS, 0 warnings and 0 errors.
 - Release build: PASS, 0 warnings and 0 errors.
-- Debug smoke suite: PASS, 3,241 assertions, `ALL SMOKE TESTS PASSED`.
-- Release smoke suite: PASS, 3,241 assertions, `ALL SMOKE TESTS PASSED`.
+- Debug smoke suite: PASS, 3,288 assertions, `ALL SMOKE TESTS PASSED`.
+- Release smoke suite: PASS, 3,288 assertions, `ALL SMOKE TESTS PASSED`.
 - Release smoke workspace was preserved temporarily to package representative documents; it is outside the repository and contains synthetic test data only.
 
 Microsoft Word's final pagination engine was not independently automated or visually inspected. The suite verifies OpenXML page-break, grouping and preservation properties; product-owner Word UAT remains required for rendered pagination.
@@ -67,10 +67,10 @@ The isolated self-contained Windows x64 Release build is under `tmp/lm21a-modern
 `tmp/lm21a-modernized-photo-uat/CEI.ReportGenerator.App.exe`
 
 - Configuration: Release, `win-x64`, self-contained, single-file.
-- SHA-256: `281C3F7583339EAE440F16E2EDCBDD5B68CE48540A92587ADEE217C00C379641`.
+- SHA-256: `0E220178187C1B42CA7876685C484B2030579D68E2A01237CA9A4A722DCAEDD1`.
 - File length: 148,676,785 bytes.
-- Build timestamp: `2026-12-31T01:30:21.4396187Z`.
-- Source implementation commit: `0c1bc24`.
+- Build timestamp: `2026-12-31T01:44:58.2405140Z`.
+- Source implementation commit: `0ac1387` (plus the core correction in `0c1bc24`).
 - Representative generated documents: `tmp/lm21a-modernized-photo-uat/representative-documents/photos-0.docx`, `photos-1.docx`, `photos-2.docx`, `photos-3.docx`, `photos-5.docx` and `photos-7.docx`.
 
 Use the executable and documents only with synthetic or separately authorized project data. It does not replace the operational legacy installation and no production release was created.
